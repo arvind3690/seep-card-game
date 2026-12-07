@@ -119,7 +119,15 @@ export function DealSummary({
                 Cards {result.cardPoints[side] ?? 0} · Seeps {result.seepCounts[side] ?? 0} (+
                 {result.seepPoints[side] ?? 0}) · {result.capturedCounts[side] ?? 0} cards captured
                 {result.belowMinimum.includes(side) ? ' · below minimum' : ''}
+                {(result.moreCards?.[side] ?? 0) > 0
+                  ? ` · more cards +${result.moreCards[side] ?? 0}`
+                  : ''}
               </p>
+              {result.satthi === side && (
+                <p className="mb-2 font-display text-sm text-gold-light">
+                  Satthi! All 30 card points — scored as 60.
+                </p>
+              )}
               <div className="flex flex-wrap gap-1">
                 {(result.scoringCards[side] ?? []).map((id) => (
                   <PlayingCard key={id} id={id} width={30} />

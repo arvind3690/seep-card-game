@@ -23,7 +23,16 @@ export function roomRoutes(ctx: AppContext, rooms: RoomManager): FastifyPluginAs
     /** Creates a room; the creator is the host in seat 0 and joins it over Socket.IO with `room:join`. */
     fastify.post(
       '/rooms',
-      { preHandler: requireAuth },
+      {
+        preHandler: requireAuth,
+        config: {
+          rateLimit: {
+            max: ctx.env.RATE_LIMIT_ROOMS_PER_MIN,
+            timeWindow: '1 minute',
+            keyGenerator: (request) => request.auth?.userId ?? request.ip,
+          },
+        },
+      },
       async (request, reply): Promise<CreateRoomResponse> => {
         const body = parseInput(createRoomBodySchema, request.body);
         if (await ctx.settings.maintenanceMode()) {
@@ -32,8 +41,11 @@ export function roomRoutes(ctx: AppContext, rooms: RoomManager): FastifyPluginAs
         // Admin-set defaults for this mode, then the creator's choices.
         const defaults = await ctx.settings.defaultRules(body.mode);
         const rules = createMatchConfig(body.mode, { ...defaults, ...body.rules }).rules;
-        if (rules.variant !== 'HUNDRED') {
-          throw new AppError('VARIANT_NOT_SUPPORTED', 'The THIRTY variant is not available yet.');
+        if (rules.variant === 'THIRTY' && body.mode === 'THREE') {
+          throw new AppError(
+            'VARIANT_NOT_SUPPORTED',
+            'The 30-point variant is for 2 or 4 players.',
+          );
         }
         const user = await ctx.prisma.user.findUnique({ where: { id: authOf(request).userId } });
         if (!user) throw new AppError('UNAUTHORIZED', 'Account not found.', 401);

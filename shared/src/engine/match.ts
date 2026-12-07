@@ -34,8 +34,9 @@ export function createMatch(config: MatchConfig, players: PlayerId[], seed: stri
   if (new Set(players).size !== n || players.some((p) => typeof p !== 'string' || p === '')) {
     throw new RuleError('INVALID_SETUP', 'Player ids must be unique non-empty strings.');
   }
-  if (config.rules.variant !== 'HUNDRED') {
-    throw new RuleError('VARIANT_NOT_SUPPORTED', 'The THIRTY variant arrives in Phase 6.');
+  // THIRTY is a two-sided lead game (§9.3); it is not defined for THREE (see DECISIONS R-017).
+  if (config.rules.variant === 'THIRTY' && config.mode === 'THREE') {
+    throw new RuleError('VARIANT_NOT_SUPPORTED', 'The 30-point variant is for 2 or 4 players.');
   }
   const first = nextInt(hashSeed(seed), n);
   const sides = sideCount(config.mode);
@@ -98,6 +99,20 @@ export function startDealWithEvents(state: MatchState): ApplyResult {
       { type: 'DEALT', seat: s.bidder, cardIds: [...bidderHand], count: 4 },
       { type: 'FLOOR_DEALT', cardIds: [...floor], count: 4, faceDown: true },
     );
+    // §9.3 THIRTY: 10♦ or 9♠ among the floor cards → full redeal by the same dealer.
+    if (s.config.rules.variant === 'THIRTY' && floor.some((c) => c === '10D' || c === '9S')) {
+      events.push({
+        type: 'REDEAL',
+        dealer: s.dealer,
+        bidder: s.bidder,
+        shownHand: [],
+        reason: 'FLOOR_POINT_CARD',
+        shownFloor: [...floor],
+        redeals: s.redeals,
+        dealerChanged: false,
+      });
+      continue;
+    }
     if (bidderHand.some((c) => value(c) >= MIN_HOUSE_VALUE)) break;
 
     // §3.5 void deal: the hand is shown and the same dealer redeals.
@@ -109,6 +124,8 @@ export function startDealWithEvents(state: MatchState): ApplyResult {
       dealer: s.dealer,
       bidder: s.bidder,
       shownHand: [...bidderHand],
+      reason: 'VOID_HAND',
+      shownFloor: [],
       redeals: s.redeals,
       dealerChanged,
     });
@@ -246,12 +263,15 @@ function applyPlay(
   const handsEmpty = s.hands.every((h) => h.length === 0);
   if (res.isCapture && s.loose.length === 0 && s.houses.length === 0) {
     const kind = seepKind(s, wasDealOpening, handsEmpty);
+    // THIRTY (§9.3): a seep scores the capture value of the sweeping card, on every play.
     const points =
-      kind === 'FIRST'
-        ? rules.seepFirstPlay
-        : kind === 'LAST'
-          ? rules.seepLastPlay
-          : rules.seepValue;
+      rules.variant === 'THIRTY'
+        ? value(move.cardId)
+        : kind === 'FIRST'
+          ? rules.seepFirstPlay
+          : kind === 'LAST'
+            ? rules.seepLastPlay
+            : rules.seepValue;
     s.seeps.push({ seat, side, cardId: move.cardId, points, kind, play: s.plays, half: s.half });
     events.push({ type: 'SEEP', seat, side, cardId: move.cardId, points, kind });
   }

@@ -9,7 +9,9 @@ export default function PlayerLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh flex-col">
         <SiteHeader />
         <StatusBanner />
-        <main className="flex flex-1 flex-col">{children}</main>
+        <main id="main" className="flex flex-1 flex-col">
+          {children}
+        </main>
         <footer className="py-3 text-center text-xs text-foreground/60">
           For entertainment only — no real money
         </footer>

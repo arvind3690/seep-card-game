@@ -47,9 +47,14 @@ describe('match setup (§3.1–3.3)', () => {
     );
     expect(() => createMatch(cfg, ['a', 'a', 'b', 'c'], 's')).toThrow(RuleError);
     expect(() => createMatch(cfg, ['a', '', 'b', 'c'], 's')).toThrow(RuleError);
+    // THIRTY is for 2 or 4 players (R-017).
     expect(() =>
-      createMatch(createMatchConfig('FOUR', { variant: 'THIRTY' }), ['a', 'b', 'c', 'd'], 's'),
+      createMatch(createMatchConfig('THREE', { variant: 'THIRTY' }), ['a', 'b', 'c'], 's'),
     ).toThrowError(expect.objectContaining({ code: 'VARIANT_NOT_SUPPORTED' }));
+    expect(
+      createMatch(createMatchConfig('FOUR', { variant: 'THIRTY' }), ['a', 'b', 'c', 'd'], 's')
+        .phase,
+    ).toBe('NOT_STARTED');
   });
 
   it('picks the first dealer with the seeded RNG and is deterministic', () => {
@@ -333,6 +338,8 @@ function dealScore(totals: number[]): DealScore {
     totals,
     capturedCounts: totals.map(() => 0),
     scoringCards: totals.map(() => []),
+    moreCards: totals.map(() => 0),
+    satthi: null,
   };
 }
 

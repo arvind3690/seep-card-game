@@ -9,6 +9,12 @@ export { PLAYERS_PER_MODE } from '../engine/config';
 export const APP_NAME = 'Seep';
 export const ROOM_CODE_LENGTH = 6;
 
+/**
+ * Header every state-changing REST request must carry when it authenticates with cookies (CSRF defence: a custom
+ * header forces a CORS preflight, which only the web app's origin passes).
+ */
+export const CSRF_HEADER = 'x-seep-csrf';
+
 export const DEFAULT_PORTS = {
   frontend: 3000,
   backend: 4000,

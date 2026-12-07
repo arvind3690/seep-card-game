@@ -3,7 +3,19 @@
  */
 import { useSettings } from '@/stores/settings-store';
 
-export type SoundName = 'deal' | 'place' | 'capture' | 'seep' | 'turn' | 'tick' | 'error';
+export type SoundName =
+  | 'deal'
+  | 'place'
+  | 'build'
+  | 'bid'
+  | 'capture'
+  | 'seep'
+  | 'turn'
+  | 'tick'
+  | 'chat'
+  | 'win'
+  | 'lose'
+  | 'error';
 
 let ctx: AudioContext | null = null;
 
@@ -76,6 +88,31 @@ export function playSound(name: SoundName): void {
     case 'place':
       noise(ac, master, t, 0.05, 0.3, 1800);
       tone(ac, master, 220, t, 0.08, 'triangle', 0.12);
+      break;
+    case 'build':
+      // Two cards snapping together: a low knock and a bright click.
+      noise(ac, master, t, 0.04, 0.35, 900);
+      noise(ac, master, t + 0.05, 0.03, 0.3, 3200);
+      tone(ac, master, 330, t + 0.05, 0.1, 'triangle', 0.12);
+      break;
+    case 'bid':
+      // A chip placed on the felt.
+      tone(ac, master, 1800, t, 0.05, 'square', 0.04);
+      noise(ac, master, t, 0.06, 0.25, 6000);
+      tone(ac, master, 2400, t + 0.04, 0.05, 'square', 0.03);
+      break;
+    case 'chat':
+      tone(ac, master, 1046, t, 0.12, 'sine', 0.06);
+      break;
+    case 'win':
+      [523, 659, 784, 1047, 1319].forEach((f, i) =>
+        tone(ac, master, f, t + i * 0.12, 0.5, 'triangle', 0.16),
+      );
+      for (let i = 0; i < 12; i += 1)
+        noise(ac, master, t + 0.6 + i * 0.04, 0.05, 0.2, 4500 + i * 250);
+      break;
+    case 'lose':
+      [392, 330, 262].forEach((f, i) => tone(ac, master, f, t + i * 0.18, 0.4, 'sine', 0.12));
       break;
     case 'capture':
       noise(ac, master, t, 0.12, 0.25, 2500);

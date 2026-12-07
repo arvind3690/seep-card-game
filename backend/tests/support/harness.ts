@@ -57,6 +57,7 @@ export async function startServer(overrides: Record<string, string> = {}): Promi
     RATE_LIMIT_REST_PER_MIN: '100000',
     RATE_LIMIT_AUTH_PER_MIN: '100000',
     RATE_LIMIT_SOCKET_PER_10S: '100000',
+    RATE_LIMIT_ROOMS_PER_MIN: '100000',
     ...overrides,
   });
   const emits: ObservedEmit[] = [];
@@ -103,6 +104,7 @@ export async function api<T>(
   const res = await fetch(`${server.baseUrl}${path}`, {
     method,
     headers: {
+      'x-seep-csrf': '1',
       ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
       ...(options.cookie ? { cookie: options.cookie } : {}),
     },

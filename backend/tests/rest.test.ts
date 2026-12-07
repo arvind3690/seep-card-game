@@ -179,11 +179,18 @@ describe('REST API', () => {
     const g = await guest(server, 'Configgy');
     const bad = await api(server, 'POST', '/rooms', { cookie: g.cookie, body: { mode: 'FIVE' } });
     expect(bad.status).toBe(400);
-    const thirty = await api<{ error: { code: string } }>(server, 'POST', '/rooms', {
+    // THIRTY (30-point Punjab) is for 2 or 4 players.
+    const thirty = await api<CreateRoomResponse>(server, 'POST', '/rooms', {
       cookie: g.cookie,
       body: { mode: 'TWO', rules: { variant: 'THIRTY' } },
     });
-    expect(thirty.body.error.code).toBe('VARIANT_NOT_SUPPORTED');
+    expect(thirty.status).toBe(201);
+    expect(thirty.body.room.rules.variant).toBe('THIRTY');
+    const three = await api<{ error: { code: string } }>(server, 'POST', '/rooms', {
+      cookie: g.cookie,
+      body: { mode: 'THREE', rules: { variant: 'THIRTY' } },
+    });
+    expect(three.body.error.code).toBe('VARIANT_NOT_SUPPORTED');
   });
 
   it('blocks new rooms in maintenance mode', async () => {

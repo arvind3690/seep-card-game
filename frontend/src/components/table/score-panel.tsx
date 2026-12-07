@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import type { RoomView } from '@seep/shared';
 import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -7,7 +8,7 @@ import type { MatchView } from '@/stores/game-store';
 import { sideColor, sideName } from './seat-layout';
 
 /** Running match score: lead bar towards the baazi (FOUR/TWO) or totals towards the target (THREE). */
-export function ScorePanel({
+export const ScorePanel = memo(function ScorePanel({
   view,
   room,
   compact = false,
@@ -59,7 +60,12 @@ export function ScorePanel({
           ))}
         </div>
       ) : (
-        <LeadBar lead={view.lead} target={rules.baaziTarget} room={room} baazis={view.baazisWon} />
+        <LeadBar
+          lead={view.lead}
+          target={rules.variant === 'THIRTY' ? rules.thirtyLeadTarget : rules.baaziTarget}
+          room={room}
+          baazis={view.baazisWon}
+        />
       )}
       <div
         className={cn(
@@ -81,7 +87,7 @@ export function ScorePanel({
       </div>
     </div>
   );
-}
+});
 
 function LeadBar({
   lead,
@@ -123,7 +129,7 @@ function LeadBar({
       </div>
       <div className="flex justify-between text-foreground/60">
         <span>Baazi {baazis[0] ?? 0}</span>
-        <span>{lead === 0 ? 'Even' : `Lead ${Math.abs(lead)} / ${target}`}</span>
+        <span>{lead === 0 ? `Even · first to +${target}` : `Lead ${Math.abs(lead)} / ${target}`}</span>
         <span>Baazi {baazis[1] ?? 0}</span>
       </div>
     </div>

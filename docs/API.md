@@ -135,3 +135,10 @@ and reserve cards are hidden, and the deck order and seed are never sent.
 `PLAYING` (turn timer, auto-move on timeout, bot takeover after 2 timeouts in a row or when the reconnect grace
 runs out) → `match:ended` (`FINISHED`) → `game:rematch` or leave. A room with no connected human is closed after
 `ROOM_IDLE_MINUTES` (default 5).
+
+## CSRF and origins
+
+Every POST/PUT/PATCH/DELETE that authenticates with cookies must send the header `x-seep-csrf: 1`; Bearer-token
+clients are exempt. A request whose `Origin` is not one of `CORS_ORIGIN` (comma-separated) is refused with 403, and
+so is a Socket.IO handshake from a foreign origin. `POST /rooms` is limited per user (`RATE_LIMIT_ROOMS_PER_MIN`).
+Admin settings also include `profanityFilter` (boolean).

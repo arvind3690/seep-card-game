@@ -45,10 +45,16 @@ const envSchema = z.object({
   RATE_LIMIT_AUTH_PER_MIN: z.coerce.number().int().positive().default(20),
   RATE_LIMIT_SOCKET_PER_10S: z.coerce.number().int().positive().default(80),
   RATE_LIMIT_CHAT_PER_10S: z.coerce.number().int().positive().default(8),
+  RATE_LIMIT_ROOMS_PER_MIN: z.coerce.number().int().positive().default(10),
 
   /** Virtual chips. */
   SIGNUP_CHIPS: z.coerce.number().int().min(0).default(1000),
   DAILY_CHIPS: z.coerce.number().int().min(0).default(500),
+
+  /** Optional error tracking (Sentry or GlitchTip DSN). */
+  SENTRY_DSN: z.string().optional(),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  RELEASE: z.string().optional(),
 
   ADMIN_EMAIL: z.string().optional(),
   ADMIN_PASSWORD: z.string().optional(),

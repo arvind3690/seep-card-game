@@ -1,9 +1,10 @@
 'use client';
 
-import { ROOM_CODE_LENGTH, type RoomListItem, type TableMode } from '@seep/shared';
+import { ROOM_CODE_LENGTH, type RoomListItem, type RuleConfig, type TableMode } from '@seep/shared';
 import { Coins, Eye, Gift, Globe2, Lock, RefreshCw, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { RuleOptions } from '@/components/rule-options';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { useRequireSession } from '@/hooks/use-require-session';
@@ -34,9 +35,8 @@ function CreateRoom() {
   const [mode, setMode] = useState<TableMode>('FOUR');
   const [visibility, setVisibility] = useState<'PRIVATE' | 'PUBLIC'>('PRIVATE');
   const [timer, setTimer] = useState(30);
-  const [baaziTarget, setBaaziTarget] = useState(100);
-  const [targetScore, setTargetScore] = useState(200);
-  const [minimumRule, setMinimumRule] = useState(true);
+  // Overrides on top of the engine defaults for the chosen table size (reset when the size changes).
+  const [rules, setRules] = useState<Partial<RuleConfig>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -45,8 +45,6 @@ function CreateRoom() {
     setBusy(true);
     setError(null);
     try {
-      const rules =
-        mode === 'THREE' ? { targetScore, minimumRule: false } : { baaziTarget, minimumRule };
       const { room } = await api.createRoom({ mode, visibility, turnTimerSeconds: timer, rules });
       router.push(`/room/${room.code}`);
     } catch (err) {
@@ -70,7 +68,10 @@ function CreateRoom() {
             role="radio"
             aria-checked={mode === m.mode}
             data-testid={`mode-${m.mode}`}
-            onClick={() => setMode(m.mode)}
+            onClick={() => {
+              setMode(m.mode);
+              setRules({});
+            }}
             className={cn(
               'flex flex-col items-start gap-2 rounded-lg border p-3 text-left transition',
               mode === m.mode
@@ -87,19 +88,6 @@ function CreateRoom() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="variant">Variant</Label>
-          <select
-            id="variant"
-            className="h-11 w-full rounded-md border border-gold/30 bg-black/40 px-3 text-sm"
-            defaultValue="HUNDRED"
-          >
-            <option value="HUNDRED">100 points (classic)</option>
-            <option value="THIRTY" disabled>
-              30 points (Punjab) — coming soon
-            </option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
           <Label htmlFor="timer">Turn timer</Label>
           <select
             id="timer"
@@ -114,50 +102,7 @@ function CreateRoom() {
             ))}
           </select>
         </div>
-        {mode === 'THREE' ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="target">Play to</Label>
-            <select
-              id="target"
-              value={targetScore}
-              onChange={(e) => setTargetScore(Number(e.target.value))}
-              className="h-11 w-full rounded-md border border-gold/30 bg-black/40 px-3 text-sm"
-            >
-              {[100, 200, 300].map((s) => (
-                <option key={s} value={s}>
-                  {s} points
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            <Label htmlFor="baazi">Baazi (lead to win)</Label>
-            <select
-              id="baazi"
-              value={baaziTarget}
-              onChange={(e) => setBaaziTarget(Number(e.target.value))}
-              className="h-11 w-full rounded-md border border-gold/30 bg-black/40 px-3 text-sm"
-            >
-              {[50, 100, 150, 200].map((s) => (
-                <option key={s} value={s}>
-                  {s} points
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {mode !== 'THREE' && (
-          <label className="flex items-center gap-3 self-end pb-3 text-sm">
-            <input
-              type="checkbox"
-              checked={minimumRule}
-              onChange={(e) => setMinimumRule(e.target.checked)}
-              className="size-4 accent-[#D4AF37]"
-            />
-            Minimum rule (under 9 points loses the baazi)
-          </label>
-        )}
+        <RuleOptions mode={mode} value={rules} onChange={setRules} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

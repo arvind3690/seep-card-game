@@ -202,7 +202,7 @@ describe('admin API', () => {
     expect(
       (
         await as(admin, 'PUT', '/admin/settings', {
-          defaultRules: { FOUR: { variant: 'THIRTY' }, THREE: {}, TWO: {} },
+          defaultRules: { FOUR: {}, THREE: { variant: 'THIRTY' }, TWO: {} },
         })
       ).status,
     ).toBe(400);

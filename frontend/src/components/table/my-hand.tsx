@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import type { CardId } from '@seep/shared';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PlayingCard } from '@/components/cards/playing-card';
@@ -7,7 +8,7 @@ import { sortHand } from '@/lib/moves';
 import { cn } from '@/lib/utils';
 import { useSettings } from '@/stores/settings-store';
 
-export function MyHand({
+export const MyHand = memo(function MyHand({
   hand,
   playable,
   selected,
@@ -67,4 +68,4 @@ export function MyHand({
       </AnimatePresence>
     </div>
   );
-}
+});

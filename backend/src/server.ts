@@ -3,7 +3,11 @@ import { loadEnv } from './env';
 
 async function main(): Promise<void> {
   const env = loadEnv();
-  const { fastify } = await buildApp(env);
+  const { fastify, ctx } = await buildApp(env);
+  process.on('unhandledRejection', (reason) => {
+    fastify.log.error({ err: reason }, 'unhandled rejection');
+    ctx.errors.capture(reason, { tags: { kind: 'unhandledRejection' } });
+  });
 
   const shutdown = async (): Promise<void> => {
     await fastify.close();

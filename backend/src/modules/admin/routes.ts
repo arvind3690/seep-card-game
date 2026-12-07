@@ -8,7 +8,6 @@ import {
   announcementPatchSchema,
   idParamSchema,
   roomCodeSchema,
-  TABLE_MODES,
   type AdminDashboard,
   type AdminMatchRow,
   type AdminReport,
@@ -203,11 +202,8 @@ export function adminRoutes(
     fastify.put('/admin/settings', async (request): Promise<AdminSettings> => {
       const admin = adminOf(request);
       const body = parseInput(adminSettingsBodySchema, request.body);
-      if (
-        body.defaultRules &&
-        TABLE_MODES.some((m) => body.defaultRules?.[m].variant === 'THIRTY')
-      ) {
-        throw new AppError('VARIANT_NOT_SUPPORTED', 'The THIRTY variant is not available yet.');
+      if (body.defaultRules && body.defaultRules.THREE.variant === 'THIRTY') {
+        throw new AppError('VARIANT_NOT_SUPPORTED', 'The 30-point variant is for 2 or 4 players.');
       }
       const before = await ctx.settings.get();
       const after = await ctx.settings.update(body);

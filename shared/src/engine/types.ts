@@ -100,6 +100,10 @@ export interface DealScore {
   capturedCounts: number[];
   /** Captured cards worth points, per side (for the end-of-deal summary). */
   scoringCards: CardId[][];
+  /** THIRTY: the 4 "more cards" points per side (included in cardPoints). Zeros in HUNDRED. */
+  moreCards: number[];
+  /** THIRTY: side that took all 30 card points (scored as 60), else null. */
+  satthi: Side | null;
 }
 
 export type BaaziReason = 'TARGET' | 'MINIMUM_RULE';
@@ -201,6 +205,10 @@ export type GameEvent =
       dealer: Seat;
       bidder: Seat;
       shownHand: CardId[];
+      /** Why the deal was redone: a hand with no 9–13 card, or (THIRTY) 10♦ / 9♠ on the floor. */
+      reason: 'VOID_HAND' | 'FLOOR_POINT_CARD';
+      /** The 4 floor cards, shown when they caused the redeal. */
+      shownFloor: CardId[];
       redeals: number;
       /** True when `maxRedeals` was exceeded and the deal passed to the next dealer. */
       dealerChanged: boolean;

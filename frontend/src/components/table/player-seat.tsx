@@ -1,12 +1,14 @@
 'use client';
 
 import type { SeatView } from '@seep/shared';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { memo } from 'react';
 import { Bot, WifiOff } from 'lucide-react';
 import { PlayingCard } from '@/components/cards/playing-card';
 import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { sideColor } from './seat-layout';
+import { EmoteBubble, SeatTimerRing } from './turn-clock';
 
 export interface PlayerSeatProps {
   seat: SeatView;
@@ -14,69 +16,24 @@ export interface PlayerSeatProps {
   reserveCount: number;
   isTurn: boolean;
   /** 0..1 of the turn timer left (null = no running timer). */
-  timeLeft: number | null;
   isDealer: boolean;
   isBidder: boolean;
   bid: number | null;
   isMe: boolean;
   showTeams: boolean;
-  emote: string | null;
   compact?: boolean;
 }
 
-const EMOTE_GLYPH: Record<string, string> = {
-  wave: '👋',
-  laugh: '😂',
-  wow: '😮',
-  clap: '👏',
-  think: '🤔',
-  angry: '😠',
-  gg: 'GG',
-  seep: '🧹',
-};
-
-function TimerRing({ fraction, size }: { fraction: number; size: number }) {
-  const r = size / 2 - 3;
-  const c = 2 * Math.PI * r;
-  const color = fraction > 0.5 ? '#F5D67B' : fraction > 0.2 ? '#F59E0B' : '#EF4444';
-  return (
-    <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="rgba(0,0,0,0.5)"
-        strokeWidth={4}
-      />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke={color}
-        strokeWidth={4}
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - fraction)}
-        style={{ transition: 'stroke-dashoffset 0.1s linear' }}
-      />
-    </svg>
-  );
-}
-
-export function PlayerSeat({
+export const PlayerSeat = memo(function PlayerSeat({
   seat,
   handCount,
   reserveCount,
   isTurn,
-  timeLeft,
   isDealer,
   isBidder,
   bid,
   isMe,
   showTeams,
-  emote,
   compact = false,
 }: PlayerSeatProps) {
   const size = compact ? 44 : 56;
@@ -105,7 +62,7 @@ export function PlayerSeat({
           transition={isTurn ? { repeat: Infinity, repeatType: 'reverse', duration: 0.9 } : {}}
         />
         <Avatar avatar={seat.avatar} size={size} className="relative" />
-        {isTurn && timeLeft !== null && <TimerRing fraction={timeLeft} size={size} />}
+        {isTurn && <SeatTimerRing seat={seat.seat} size={size} />}
         {isDealer && (
           <span
             className="absolute -bottom-1 -left-1 flex size-5 items-center justify-center rounded-full border border-black bg-ivory text-[10px] font-bold text-black"
@@ -138,19 +95,7 @@ export function PlayerSeat({
             <WifiOff className="size-3.5 text-white" />
           </span>
         )}
-        <AnimatePresence>
-          {emote && (
-            <motion.span
-              key={emote}
-              initial={{ scale: 0, y: 0, opacity: 0 }}
-              animate={{ scale: 1, y: -34, opacity: 1 }}
-              exit={{ opacity: 0, y: -50 }}
-              className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 rounded-full bg-black/80 px-2 py-0.5 text-lg"
-            >
-              {EMOTE_GLYPH[emote] ?? emote}
-            </motion.span>
-          )}
-        </AnimatePresence>
+        <EmoteBubble userId={seat.userId} />
       </div>
       <div
         className={cn(
@@ -179,4 +124,4 @@ export function PlayerSeat({
       )}
     </div>
   );
-}
+});

@@ -208,7 +208,7 @@ describe('room lobby over sockets', () => {
       b.socket.once('chat:message', resolve),
     );
     await host.ok('chat:send', { text: '  hello\u0007 table  ' });
-    expect(await got).toMatchObject({ kind: 'text', text: 'hello  table', seat: 0 });
+    expect(await got).toMatchObject({ kind: 'text', text: 'hello table', seat: 0 });
     await host.ok('emote:send', { emote: 'wave' });
     expect(await host.request('emote:send', { emote: 'nope' })).toMatchObject({
       code: 'INVALID_PAYLOAD',

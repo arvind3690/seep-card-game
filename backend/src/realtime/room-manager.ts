@@ -257,6 +257,7 @@ export class RoomManager {
         return;
       }
       this.ctx.log.error({ err: error, room: code }, 'room tick failed');
+      this.ctx.errors.capture(error, { tags: { room: code } });
     }
   }
 
@@ -287,6 +288,7 @@ export class RoomManager {
         ).catch(() => undefined);
       } else if (!(error instanceof RoomError && error.code === 'ROOM_NOT_FOUND')) {
         this.ctx.log.error({ err: error, room: task.code }, 'bot move failed');
+        this.ctx.errors.capture(error, { tags: { room: task.code } });
       }
     }
   }
@@ -721,8 +723,11 @@ export class RoomManager {
       this.assertLobby(room);
       if (patch.rules) {
         const rules = createMatchConfig(room.mode, { ...room.rules, ...patch.rules }).rules;
-        if (rules.variant !== 'HUNDRED') {
-          throw new RoomError('VARIANT_NOT_SUPPORTED', 'The THIRTY variant is not available yet.');
+        if (rules.variant === 'THIRTY' && room.mode === 'THREE') {
+          throw new RoomError(
+            'VARIANT_NOT_SUPPORTED',
+            'The 30-point variant is for 2 or 4 players.',
+          );
         }
         room.rules = rules;
       }

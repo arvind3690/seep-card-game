@@ -45,6 +45,7 @@ export function PlayingCard({
   const back = useSettings((s) => s.cardBack);
   const hidden = faceDown || !id;
   const interactive = Boolean(onClick);
+  const name = label ?? (hidden ? 'Face-down card' : cardName(id));
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (onClick && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -63,7 +64,8 @@ export function PlayingCard({
       role={interactive ? 'button' : 'img'}
       tabIndex={interactive ? 0 : undefined}
       aria-pressed={interactive ? selected : undefined}
-      aria-label={label ?? (hidden ? 'Face-down card' : cardName(id))}
+      // Buttons take their name from the hidden text below (avoids a label/visible-text mismatch); images use aria-label.
+      aria-label={interactive ? undefined : name}
       data-testid={testId}
       data-card={hidden ? undefined : id}
       data-playable={playable ? 'true' : undefined}
@@ -77,6 +79,7 @@ export function PlayingCard({
         className,
       )}
     >
+      {interactive && <span className="sr-only">{name}</span>}
       {hidden ? <CardBackArt style={back} /> : <CardFace id={id} fourColor={fourColor} />}
     </motion.div>
   );

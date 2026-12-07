@@ -31,6 +31,7 @@ interface Job {
   a: BotLevel;
   b: BotLevel;
   mode: TableMode;
+  variant: 'HUNDRED' | 'THIRTY';
   from: number;
   to: number;
   seed: string;
@@ -61,7 +62,11 @@ async function playMatch(job: Job, index: number): Promise<MatchOutcome> {
   const aSide = index % 2;
   const levelOf = (seat: number): BotLevel => (sideOf(mode, seat) === aSide ? job.a : job.b);
   const random = seededRandom(`${job.seed}:${index}`);
-  let s: MatchState = createMatch(createMatchConfig(mode), players, `${job.seed}-m${index}`);
+  let s: MatchState = createMatch(
+    createMatchConfig(mode, { variant: job.variant }),
+    players,
+    `${job.seed}-m${index}`,
+  );
   let memory: BotMemory = emptyMemory(sideCount(mode));
   const decisions = Object.fromEntries(
     BOT_LEVELS.map((l) => [l, { count: 0, totalMs: 0, maxMs: 0 }]),
@@ -121,6 +126,8 @@ async function main(): Promise<void> {
   const a = arg('a', 'hard') as BotLevel;
   const b = arg('b', 'medium') as BotLevel;
   const mode = arg('mode', 'TWO') as TableMode;
+  const variant = arg('variant', 'HUNDRED') === 'THIRTY' ? 'THIRTY' : 'HUNDRED';
+  console.log(`variant ${variant}`);
   const matches = Number(arg('matches', '500'));
   const workers = Math.max(1, Math.min(Number(arg('workers', String(cpus().length))), matches));
   const iterationsArg = arg('iterations', '');
@@ -139,6 +146,7 @@ async function main(): Promise<void> {
         a,
         b,
         mode,
+        variant,
         from: w * per,
         to: Math.min(matches, (w + 1) * per),
         seed,

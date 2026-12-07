@@ -4,12 +4,12 @@ import type { CardId, PlayMove, RoomView } from '@seep/shared';
 import { LayoutGroup } from 'framer-motion';
 import { ArrowDownUp, Bot, Eye, LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useShallow } from 'zustand/react/shallow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReportButton } from '@/components/report-dialog';
 import { SettingsButton } from '@/components/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import { useCountdown } from '@/hooks/use-countdown';
 import { useWindowSize } from '@/hooks/use-window-size';
 import {
   legalBids,
@@ -30,6 +30,7 @@ import { MyHand } from './my-hand';
 import { DealSummary, MatchEndModal, RotateHint, SeepCelebration } from './overlays';
 import { PlayerSeat } from './player-seat';
 import { ScorePanel } from './score-panel';
+import { TurnSeconds } from './turn-clock';
 import { seatSpot, spotVector, type SeatSpot } from './seat-layout';
 
 const SPOT_CLASS: Record<SeatSpot, string> = {
@@ -47,16 +48,6 @@ const PHASE_TEXT: Record<string, string> = {
   PLAYING: 'to play',
 };
 
-/** Local deadline for the running timer (corrects for clock skew using the server's duration). */
-function localDeadline(
-  timer: { endsAt: number | null; durationMs: number; receivedAt: number } | null,
-): number | null {
-  if (!timer?.endsAt) return null;
-  const remaining = timer.endsAt - timer.receivedAt;
-  const plausible = remaining >= 0 && remaining <= timer.durationMs + 2000;
-  return timer.receivedAt + (plausible ? Math.min(remaining, timer.durationMs) : timer.durationMs);
-}
-
 interface Pick {
   token: string;
   card: CardId | null;
@@ -72,20 +63,6 @@ function cycle(i: number, n: number, forward: boolean): number {
   return (i + (forward ? 1 : n - 1)) % n;
 }
 
-function useRecentEmotes(): Record<string, string> {
-  const chat = useGame((s) => s.chat);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, []);
-  const out: Record<string, string> = {};
-  for (const m of chat) {
-    if (m.kind === 'emote' && m.userId && now - m.at < 2500) out[m.userId] = m.text;
-  }
-  return out;
-}
-
 export function GameTable({
   view,
   room,
@@ -97,7 +74,23 @@ export function GameTable({
   exitTo?: string;
 }) {
   const router = useRouter();
-  const game = useGame();
+  // Only the fields the table uses (chat, timers and notices update elsewhere).
+  const game = useGame(
+    useShallow((s) => ({
+      matchEnded: s.matchEnded,
+      dealResult: s.dealResult,
+      seep: s.seep,
+      capture: s.capture,
+      lastEvents: s.lastEvents,
+      myUserId: s.myUserId,
+      send: s.send,
+      move: s.move,
+      bid: s.bid,
+      notify: s.notify,
+      dismissDeal: s.dismissDeal,
+      disconnect: s.disconnect,
+    })),
+  );
   const settings = useSettings();
   const { width, height } = useWindowSize();
   const [pickState, setPickState] = useState<Pick>(NO_PICK);
@@ -105,7 +98,6 @@ export function GameTable({
   const [shakeId, setShakeId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [votedMatch, setVotedMatch] = useState<string | null>(null);
-  const emotes = useRecentEmotes();
 
   const mySeat = view.viewerSeat;
   const me = mySeat === null ? null : room.seats[mySeat];
@@ -194,22 +186,30 @@ export function GameTable({
     if (!ok) shake(selected);
   }, [game, selected, shake]);
 
-  const onSelectCard = (id: CardId): void => {
-    if (!myTurn || bidding) {
-      shake(id);
-      game.notify(mySeat === null ? 'NOT_SEATED' : 'NOT_YOUR_TURN');
-      playSound('error');
-      return;
-    }
-    updatePick({ card: selected === id ? null : id, focus: null, activeKey: null });
-  };
+  const onSelectCard = useCallback(
+    (id: CardId): void => {
+      if (!myTurn || bidding) {
+        shake(id);
+        game.notify(mySeat === null ? 'NOT_SEATED' : 'NOT_YOUR_TURN');
+        playSound('error');
+        return;
+      }
+      updatePick({ card: selected === id ? null : id, focus: null, activeKey: null });
+    },
+    [myTurn, bidding, shake, game, mySeat, updatePick, selected],
+  );
 
-  const onTarget = (target: { cardId?: CardId; houseId?: string }): void => {
-    const narrowed = options.filter((o) => touches(o, target));
-    const only = narrowed[0];
-    if (narrowed.length === 1 && only) void play(only);
-    else updatePick({ focus: target });
-  };
+  const onTarget = useCallback(
+    (target: { cardId?: CardId; houseId?: string }): void => {
+      const narrowed = options.filter((o) => touches(o, target));
+      const only = narrowed[0];
+      if (narrowed.length === 1 && only) void play(only);
+      else updatePick({ focus: target });
+    },
+    [options, play, updatePick],
+  );
+  const onFloorCard = useCallback((cardId: CardId) => onTarget({ cardId }), [onTarget]);
+  const onFloorHouse = useCallback((houseId: string) => onTarget({ houseId }), [onTarget]);
 
   // Keyboard play: ←/→ pick a card, ↑/↓ pick an option, Enter plays, Esc clears.
   const keyState = useRef({
@@ -259,22 +259,13 @@ export function GameTable({
     return () => window.removeEventListener('keydown', onKey);
   }, [play]);
 
-  // Timer + last-5-seconds tick on my turn.
-  const deadline = localDeadline(game.timer);
-  const remaining = useCountdown(deadline);
-  const timerFraction =
-    remaining !== null && game.timer && game.timer.durationMs > 0
-      ? remaining / game.timer.durationMs
-      : null;
-  const secondsLeft = remaining === null ? null : Math.ceil(remaining / 1000);
-  useEffect(() => {
-    if (myTurn && secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5) playSound('tick');
-  }, [myTurn, secondsLeft]);
-
   // Animation directions.
-  const sweepTo = game.capture
-    ? spotVector(seatSpot(view.config.mode, game.capture.seat, mySeat))
-    : null;
+  const mode = view.config.mode;
+  const captureSeat = game.capture?.seat ?? null;
+  const sweepTo = useMemo(
+    () => (captureSeat === null ? null : spotVector(seatSpot(mode, captureSeat, mySeat))),
+    [captureSeat, mode, mySeat],
+  );
   const actor = game.lastEvents.find(
     (e) =>
       e.type === 'CARD_THROWN' ||
@@ -282,10 +273,11 @@ export function GameTable({
       e.type === 'HOUSE_BROKEN' ||
       e.type === 'HOUSE_CEMENTED',
   );
-  const enterFrom =
-    actor && 'seat' in actor && actor.seat !== mySeat
-      ? spotVector(seatSpot(view.config.mode, actor.seat, mySeat))
-      : null;
+  const actorSeat = actor && 'seat' in actor && actor.seat !== mySeat ? actor.seat : null;
+  const enterFrom = useMemo(
+    () => (actorSeat === null ? null : spotVector(seatSpot(mode, actorSeat, mySeat))),
+    [actorSeat, mode, mySeat],
+  );
 
   const turnSeat = room.seats[view.turn];
   const statusText =
@@ -370,13 +362,11 @@ export function GameTable({
                     view.phase !== 'DEAL_SCORED' &&
                     view.phase !== 'MATCH_OVER'
                   }
-                  timeLeft={game.timer?.seat === s.seat ? timerFraction : null}
                   isDealer={view.dealer === s.seat}
                   isBidder={view.bidder === s.seat}
                   bid={view.bid}
                   isMe={false}
                   showTeams={view.config.mode === 'FOUR'}
-                  emote={s.userId ? (emotes[s.userId] ?? null) : null}
                   compact={height < 500}
                 />
               </div>
@@ -392,8 +382,8 @@ export function GameTable({
               glowHouses={glowHouses}
               targetCards={targetCards}
               targetHouses={targetHouses}
-              onCardClick={(cardId) => onTarget({ cardId })}
-              onHouseClick={(houseId) => onTarget({ houseId })}
+              onCardClick={onFloorCard}
+              onHouseClick={onFloorHouse}
               sweepTo={sweepTo}
               enterFrom={enterFrom}
               cardWidth={floorWidth}
@@ -406,13 +396,11 @@ export function GameTable({
                 handCount={view.hand.length}
                 reserveCount={0}
                 isTurn={myTurn}
-                timeLeft={game.timer?.seat === mySeat ? timerFraction : null}
                 isDealer={view.dealer === mySeat}
                 isBidder={view.bidder === mySeat}
                 bid={view.bid}
                 isMe
                 showTeams={view.config.mode === 'FOUR'}
-                emote={me.userId ? (emotes[me.userId] ?? null) : null}
                 compact={height < 500}
               />
             </div>
@@ -430,7 +418,7 @@ export function GameTable({
             aria-live="polite"
           >
             {statusText}
-            {myTurn && secondsLeft !== null ? ` · ${secondsLeft}s` : ''}
+            {myTurn && mySeat !== null && <TurnSeconds seat={mySeat} />}
           </p>
           {me?.botControlled && (
             <div className="panel mx-auto flex max-w-md items-center gap-3 p-2 text-sm">

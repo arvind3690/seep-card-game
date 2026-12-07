@@ -1,10 +1,13 @@
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { AppContext } from './context';
 import { createPrismaClient } from './db';
 import type { Env } from './env';
+import { allowedOrigins, registerCsrfGuard } from './lib/csrf';
+import { ErrorReporter } from './lib/error-reporter';
 import { AppError } from './lib/errors';
 import { createRedis } from './lib/redis';
 import { authPlugin } from './modules/auth/plugin';
@@ -56,6 +59,7 @@ export async function buildApp(env: Env, options: BuildOptions = {}): Promise<Ap
     tokens: new TokenService(env),
     settings: new SettingsService(prisma, env),
     log: fastify.log,
+    errors: new ErrorReporter(env, fastify.log),
     key: (suffix) => `${env.REDIS_PREFIX}${suffix}`,
   };
 
@@ -76,16 +80,27 @@ export async function buildApp(env: Env, options: BuildOptions = {}): Promise<Ap
         .send({ error: { code: 'INVALID_PAYLOAD', message: error.message } });
     }
     request.log.error({ err: error }, 'request failed');
+    ctx.errors.capture(error, {
+      tags: { route: request.routeOptions.url ?? request.url, method: request.method },
+      ...(request.auth ? { userId: request.auth.userId } : {}),
+    });
     return reply.code(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong.' } });
   });
 
+  const origins = allowedOrigins(env.CORS_ORIGIN);
+  // API responses are JSON only: lock everything down (no inline content, no framing).
+  await fastify.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+  });
   await fastify.register(cors, {
-    origin: env.CORS_ORIGIN,
+    origin: origins,
     credentials: true,
     // The default only allows GET/HEAD/POST; PATCH /me and the admin API need the rest.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
   await fastify.register(cookie);
+  registerCsrfGuard(fastify, origins);
   await fastify.register(rateLimit, {
     global: true,
     max: env.RATE_LIMIT_REST_PER_MIN,

@@ -30,6 +30,8 @@ import type { AppContext } from '../context';
 import { randomId } from '../lib/ids';
 import { ACCESS_COOKIE, readCookie } from '../modules/auth/tokens';
 import { isBanned } from '../modules/users/serialize';
+import { allowedOrigins } from '../lib/csrf';
+import { maskProfanity } from '../modules/chat/profanity';
 import { allowRate, claimAction } from './guards';
 import { ROOM_CHANNEL } from './room-model';
 import type { RoomManager } from './room-manager';
@@ -47,7 +49,12 @@ export function createRealtimeServer(
   pub.on('error', (err: Error) => ctx.log.error({ err }, 'redis adapter pub error'));
   sub.on('error', (err: Error) => ctx.log.error({ err }, 'redis adapter sub error'));
   const io: RealtimeServer = new Server(httpServer, {
-    cors: { origin: ctx.env.CORS_ORIGIN, credentials: true },
+    cors: { origin: allowedOrigins(ctx.env.CORS_ORIGIN), credentials: true },
+    // WebSockets ignore CORS: refuse handshakes from other web origins (cross-site WebSocket hijacking).
+    allowRequest: (req, callback) => {
+      const origin = req.headers.origin?.replace(/\/$/, '');
+      callback(null, !origin || allowedOrigins(ctx.env.CORS_ORIGIN).includes(origin));
+    },
     adapter: createAdapter(pub, sub, { key: ctx.key('socket.io') }),
   });
   return {
@@ -180,6 +187,7 @@ export function attachGateway(io: RealtimeServer, ctx: AppContext, rooms: RoomMa
               fail(ack, failure.code, failure.message, actionId);
             } else {
               ctx.log.error({ err: error, event, userId }, 'socket handler failed');
+              ctx.errors.capture(error, { tags: { event }, userId });
               fail(ack, 'INTERNAL', 'Something went wrong.', actionId);
             }
           }
@@ -284,6 +292,7 @@ export function attachGateway(io: RealtimeServer, ctx: AppContext, rooms: RoomMa
     const sendChat = async (kind: ChatMessage['kind'], text: string): Promise<void> => {
       const code = roomOf();
       const sender = await rooms.chatSender(userId, code);
+      if (kind === 'text' && (await ctx.settings.get()).profanityFilter) text = maskProfanity(text);
       const message: ChatMessage = {
         id: randomId('msg_'),
         kind,

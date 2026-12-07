@@ -118,13 +118,12 @@ export const useGame = create<GameState>()((set, get) => {
       if (e.type === 'SEEP') sound = 'seep';
       else if (e.type === 'CAPTURED' && sound !== 'seep') sound = 'capture';
       else if (
-        (e.type === 'CARD_THROWN' ||
-          e.type === 'HOUSE_BUILT' ||
-          e.type === 'HOUSE_BROKEN' ||
-          e.type === 'HOUSE_CEMENTED') &&
+        (e.type === 'HOUSE_BUILT' || e.type === 'HOUSE_BROKEN' || e.type === 'HOUSE_CEMENTED') &&
         sound === null
       )
-        sound = 'place';
+        sound = 'build';
+      else if (e.type === 'CARD_THROWN' && sound === null) sound = 'place';
+      else if (e.type === 'BID_MADE' && sound === null) sound = 'bid';
       else if ((e.type === 'DEALT' || e.type === 'FLOOR_DEALT') && sound === null) sound = 'deal';
     }
     if (sound) playSound(sound);
@@ -134,6 +133,7 @@ export const useGame = create<GameState>()((set, get) => {
       buzz(60);
     }
     if (events.some((e) => e.type === 'SEEP')) buzz([80, 60, 160]);
+    else if (events.some((e) => e.type === 'CAPTURED')) buzz(25);
   }
 
   function wire(socket: GameSocket, code: string, spectate: boolean): void {
@@ -202,18 +202,47 @@ export const useGame = create<GameState>()((set, get) => {
           patch.capture = { id: nextId(), side: e.side, seat: e.seat, cardIds: e.cardIds };
         }
         if (e.type === 'DEAL_ENDED') patch.dealResult = e.result;
+        if (e.type === 'REDEAL') {
+          const why =
+            e.reason === 'FLOOR_POINT_CARD'
+              ? '10♦ or 9♠ was on the floor (30-point rule)'
+              : 'the bidder had no card of 9 or more';
+          patch.chat = [
+            ...(patch.chat ?? get().chat).slice(-99),
+            {
+              id: `redeal-${batch.seq}-${nextId()}`,
+              kind: 'system',
+              userId: null,
+              username: 'Dealer',
+              seat: null,
+              text: `Redeal: ${why}.`,
+              at: Date.now(),
+            },
+          ];
+        }
       }
       set(patch);
       soundsFor(batch.events, get().view?.viewerSeat ?? null);
     });
     socket.on('turn:timer', (timer) => set({ timer: { ...timer, receivedAt: Date.now() } }));
-    socket.on('chat:message', (message) => set((s) => ({ chat: [...s.chat.slice(-99), message] })));
+    socket.on('chat:message', (message) => {
+      if (message.userId !== get().myUserId && message.kind === 'text') playSound('chat');
+      set((s) => ({ chat: [...s.chat.slice(-99), message] }));
+    });
     socket.on('seat:swapRequested', (request) =>
       set((s) => ({
         swapRequests: [...s.swapRequests.filter((r) => r.requestId !== request.requestId), request],
       })),
     );
-    socket.on('match:ended', (payload) => set({ matchEnded: payload }));
+    socket.on('match:ended', (payload) => {
+      set({ matchEnded: payload });
+      const seat = get().view?.viewerSeat ?? null;
+      const mySide = seat === null ? null : get().room?.seats[seat]?.side;
+      if (mySide !== undefined && mySide !== null) {
+        playSound(mySide === payload.winnerSide ? 'win' : 'lose');
+        buzz(mySide === payload.winnerSide ? [60, 40, 60, 40, 200] : 120);
+      }
+    });
     socket.on('game:error', (error) => {
       // Acks already report errors for our own intents; this catches anything else.
       set({

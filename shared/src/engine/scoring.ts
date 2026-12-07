@@ -2,6 +2,11 @@
  * Scoring (RULES.md §9): deal points, baazi lead, minimum rule, THREE-player totals and dealer rotation.
  */
 import { cardPoints, type CardId } from './cards';
+
+/** THIRTY (§9.3): points for capturing more cards, and the card-point total that makes a satthi. */
+const MORE_CARDS_POINTS = 4;
+const THIRTY_CARD_POINTS = 30;
+const SATTHI_POINTS = 60;
 import { nextSeat, partnerOf, sideCount, sideOf } from './table';
 import type { BaaziReason, DealResult, DealScore, MatchState, Seat, Side } from './types';
 
@@ -22,6 +27,23 @@ export function scoreDeal(state: MatchState): DealScore {
       }
     }
   });
+  const moreCards = Array.from({ length: n }, () => 0);
+  let satthi: Side | null = null;
+  if (rules.variant === 'THIRTY') {
+    const counts = state.captured.map((pile) => pile.length);
+    const most = Math.max(...counts);
+    const leaders = counts.flatMap((c, side) => (c === most && c > 0 ? [side] : []));
+    if (leaders.length === 1) moreCards[leaders[0] as Side] = MORE_CARDS_POINTS;
+    else if (leaders.length > 1 && rules.thirtySplitCardsOnTie) {
+      for (const side of leaders) moreCards[side] = MORE_CARDS_POINTS / leaders.length;
+    }
+    moreCards.forEach((p, side) => (cardPts[side] = (cardPts[side] ?? 0) + p));
+    const sweep = cardPts.findIndex((p) => p === THIRTY_CARD_POINTS);
+    if (sweep !== -1) {
+      satthi = sweep;
+      cardPts[sweep] = SATTHI_POINTS;
+    }
+  }
   for (const seep of state.seeps) {
     seepPts[seep.side] = (seepPts[seep.side] ?? 0) + seep.points;
     seepCounts[seep.side] = (seepCounts[seep.side] ?? 0) + 1;
@@ -37,6 +59,8 @@ export function scoreDeal(state: MatchState): DealScore {
     totals: cardPts.map((p, i) => p + (seepPts[i] ?? 0)),
     capturedCounts: state.captured.map((pile) => pile.length),
     scoringCards,
+    moreCards,
+    satthi,
   };
 }
 
@@ -52,9 +76,13 @@ export interface Settlement {
 export function settleDeal(state: MatchState, score: DealScore): Settlement {
   const { mode, rules } = state.config;
   const dealer = state.dealer;
-  const belowMinimum = rules.minimumRule
-    ? score.totals.flatMap((t, side) => (t < rules.minimumPoints ? [side] : []))
-    : [];
+  const thirty = rules.variant === 'THIRTY';
+  // THIRTY has no minimum rule and is won at a lead of `thirtyLeadTarget` (§9.3).
+  const target = thirty ? rules.thirtyLeadTarget : rules.baaziTarget;
+  const belowMinimum =
+    rules.minimumRule && !thirty
+      ? score.totals.flatMap((t, side) => (t < rules.minimumPoints ? [side] : []))
+      : [];
 
   if (mode === 'THREE') {
     const totals = state.totals.map(
@@ -92,8 +120,8 @@ export function settleDeal(state: MatchState, score: DealScore): Settlement {
     baaziReason = 'MINIMUM_RULE';
   } else if (belowMinimum.length === 0) {
     lead += (score.totals[0] ?? 0) - (score.totals[1] ?? 0);
-    if (lead >= rules.baaziTarget) baaziWinner = 0;
-    else if (lead <= -rules.baaziTarget) baaziWinner = 1;
+    if (lead >= target) baaziWinner = 0;
+    else if (lead <= -target) baaziWinner = 1;
     if (baaziWinner !== null) baaziReason = 'TARGET';
   }
 

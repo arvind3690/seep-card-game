@@ -5,10 +5,9 @@
  */
 import {
   applyMove,
-  cardPoints,
   getLegalMoves,
   nextSeat,
-  sideCount,
+  scoreDeal,
   sideOf,
   value,
   type CardId,
@@ -120,14 +119,9 @@ export function determinize(input: BotInput, random: RandomFn): MatchState | nul
   };
 }
 
-/** Points banked by each side so far this deal (captured card points + seeps). */
+/** Points banked by each side so far this deal (the engine's own live score: cards, seeps, THIRTY bonuses). */
 function sidePoints(s: MatchState): number[] {
-  const variant = s.config.rules.variant;
-  return Array.from({ length: sideCount(s.config.mode) }, (_, side) => {
-    const cards = (s.captured[side] ?? []).reduce((n, c) => n + cardPoints(c, variant), 0);
-    const seeps = s.seeps.filter((x) => x.side === side).reduce((n, x) => n + x.points, 0);
-    return cards + seeps;
-  });
+  return scoreDeal(s).totals;
 }
 
 /** Full-information medium context for a player inside a sampled world (rollout policy). */
@@ -152,6 +146,7 @@ function worldContext(s: MatchState, seat: number): EvalContext {
           ? rules.seepLastPlay
           : rules.seepValue,
     seepNext: rules.seepValue,
+    thirty: rules.variant === 'THIRTY',
     oppHolds: (v) => (oppValues.has(v) ? 0.85 : 0.05),
   };
 }

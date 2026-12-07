@@ -87,3 +87,19 @@ test('acting out of turn shows a friendly explanation', async ({ browser }) => {
   await bidder.locator('[data-testid^="hand-"]').first().click();
   await expect(bidder.getByTestId('notice')).toHaveText('It is not your turn.');
 });
+
+test('30-point (THIRTY) variant chosen at room creation plays a deal', async ({ browser }) => {
+  const host = await newPlayer(browser, 'Punjab Host');
+  await host.getByTestId('mode-TWO').click();
+  await host.getByLabel('Variant').selectOption('THIRTY');
+  await expect(host.getByLabel('Win at a lead of')).toBeVisible();
+  await host.getByTestId('create-room').click();
+  await expect(host).toHaveURL(/\/room\/[A-Z0-9]{6}$/);
+  await expect(host.getByText(/30-point \(Punjab\)/)).toBeVisible();
+  await host.getByTestId('add-bot-1').click();
+  await host.getByTestId('start-game').click();
+  await expect(host.getByTestId('game-table')).toBeVisible();
+  await expect(host.getByTestId('score-panel')).toContainText('first to +30');
+  await playUntil([host], async () => dealScored(host));
+  expect(await dealScored(host)).toBe(true);
+});

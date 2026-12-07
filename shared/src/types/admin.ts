@@ -110,6 +110,8 @@ export interface AdminSettings {
   reconnectGraceSeconds: number;
   dailyChipAmount: number;
   maintenanceMode: boolean;
+  /** Mask profanity in chat. */
+  profanityFilter: boolean;
   /** Overrides applied on top of the engine defaults when a room is created. */
   defaultRules: Record<TableMode, Partial<RuleConfig>>;
 }

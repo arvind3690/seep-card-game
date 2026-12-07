@@ -26,12 +26,13 @@ describe('full matches over sockets', () => {
     mode: TableMode,
     humans: number,
     botLevel: 'easy' | 'medium' | 'hard' = 'easy',
+    rules: Record<string, unknown> = {},
   ): Promise<{ players: Player[]; matchId: string }> {
     const players: Player[] = [];
     for (let i = 0; i < humans; i += 1) players.push(await player(server, `${mode}-p${i}`));
     const [host, ...others] = players;
     if (!host) throw new Error('need a host');
-    const room = await createRoom(server, host.session, { mode, visibility: 'PUBLIC' });
+    const room = await createRoom(server, host.session, { mode, visibility: 'PUBLIC', rules });
     await host.ok('room:join', { code: room.code });
     for (const p of others) {
       await p.ok('room:join', { code: room.code });
@@ -113,6 +114,14 @@ describe('full matches over sockets', () => {
   it('THREE: medium bots play a full match', async () => {
     const { players, matchId } = await playFullMatch('THREE', 1, 'medium');
     await checkMatch(matchId, players);
+    players.forEach((p) => p.close());
+  }, 300_000);
+
+  it('THIRTY (30-point variant): 4 humans play a full match', async () => {
+    const { players, matchId } = await playFullMatch('FOUR', 4, 'easy', { variant: 'THIRTY' });
+    await checkMatch(matchId, players);
+    const detail = await server.app.ctx.prisma.match.findUnique({ where: { id: matchId } });
+    expect((detail?.config as { rules: { variant: string } }).rules.variant).toBe('THIRTY');
     players.forEach((p) => p.close());
   }, 300_000);
 

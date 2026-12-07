@@ -64,16 +64,18 @@ export const CHAT_MAX_LENGTH = 200;
 export const chatSendSchema = z.object({
   text: z
     .string()
-    .trim()
-    .min(1)
-    .max(CHAT_MAX_LENGTH)
-    // Strip control characters; the UI renders chat as plain text.
+    .max(CHAT_MAX_LENGTH * 4)
+    // Control characters become spaces, then whitespace is collapsed and trimmed (the UI renders plain text).
     .transform((t) =>
       Array.from(t, (ch) => {
         const code = ch.codePointAt(0) ?? 0;
         return code < 0x20 || code === 0x7f ? ' ' : ch;
-      }).join(''),
-    ),
+      })
+        .join('')
+        .replace(/\s{2,}/g, ' ')
+        .trim(),
+    )
+    .pipe(z.string().min(1).max(CHAT_MAX_LENGTH)),
   ...optionalActionId,
 });
 

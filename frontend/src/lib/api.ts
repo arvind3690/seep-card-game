@@ -1,17 +1,18 @@
-import type {
-  AuthResponse,
-  CreateRoomResponse,
-  DailyClaimResponse,
-  LeaderboardEntry,
-  MatchDetailResponse,
-  MeResponse,
-  PublicStatus,
-  RoomListItem,
-  RoomView,
-  RoomVisibility,
-  RuleConfig,
-  TableMode,
-  UserStatsResponse,
+import {
+  CSRF_HEADER,
+  type AuthResponse,
+  type CreateRoomResponse,
+  type DailyClaimResponse,
+  type LeaderboardEntry,
+  type MatchDetailResponse,
+  type MeResponse,
+  type PublicStatus,
+  type RoomListItem,
+  type RoomView,
+  type RoomVisibility,
+  type RuleConfig,
+  type TableMode,
+  type UserStatsResponse,
 } from '@seep/shared';
 import { apiUrl } from './config';
 
@@ -34,7 +35,11 @@ let refreshing: Promise<boolean> | null = null;
 
 /** Rotates the refresh cookie once (shared by concurrent callers). Returns false when the session is gone. */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch(`${apiUrl}/auth/refresh`, { method: 'POST', credentials: 'include' })
+  refreshing ??= fetch(`${apiUrl}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { [CSRF_HEADER]: '1' },
+  })
     .then((res) => res.ok)
     .catch(() => false)
     .finally(() => {
@@ -55,7 +60,10 @@ export async function request<T>(
     res = await fetch(`${apiUrl}${path}`, {
       method,
       credentials: 'include',
-      headers: body !== undefined ? { 'content-type': 'application/json' } : {},
+      headers: {
+        [CSRF_HEADER]: '1',
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   } catch {

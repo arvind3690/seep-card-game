@@ -113,6 +113,22 @@ export default function AdminSettingsPage() {
         </label>
       </section>
 
+      <label className="flex items-center gap-3 rounded-lg border border-white/10 p-3 text-sm">
+        <input
+          type="checkbox"
+          checked={settings.profanityFilter}
+          onChange={(e) => setSettings({ ...settings, profanityFilter: e.target.checked })}
+          className="size-5 accent-[#D4AF37]"
+          aria-label="Profanity filter"
+        />
+        <span>
+          <span className="font-semibold">Profanity filter</span>
+          <span className="block text-xs text-foreground/60">
+            Masks offensive words in table chat.
+          </span>
+        </span>
+      </label>
+
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor="timer">Default turn timer (s)</Label>

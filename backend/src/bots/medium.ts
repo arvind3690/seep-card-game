@@ -33,6 +33,8 @@ export interface EvalContext {
   seepNow: number;
   /** Seep points the next opponent would score if they sweep after us. */
   seepNext: number;
+  /** THIRTY: a seep is worth the capture value of the sweeping card (§9.3). */
+  thirty: boolean;
   /** Chance the next opponent can play a card of capture value `v`. */
   oppHolds: (v: number) => number;
 }
@@ -88,13 +90,15 @@ export function scoreMove(move: Move, ctx: EvalContext): number {
   const after = floorAfter(move, floor, ctx.me);
   if (after.loose.length === 0 && after.houses.length === 0) {
     // We swept it (or the floor was already empty after our capture).
-    if (move.type === 'CAPTURE') score += ctx.seepNow;
+    if (move.type === 'CAPTURE') score += ctx.thirty ? value(move.cardId) : ctx.seepNow;
     return score;
   }
   // Risk: the next opponent sweeps what we leave.
   let risk = 0;
-  for (const v of seepValues(after.loose, after.houses)) risk = Math.max(risk, ctx.oppHolds(v));
-  score -= risk * ctx.seepNext * 0.9;
+  for (const v of seepValues(after.loose, after.houses)) {
+    risk = Math.max(risk, ctx.oppHolds(v) * (ctx.thirty ? v : ctx.seepNext));
+  }
+  score -= risk * 0.9;
   // Exposure: point cards left loose can be picked up.
   for (const c of after.loose) {
     const p = cardPoints(c, variant);
@@ -139,6 +143,7 @@ export function viewContext(input: BotInput): EvalContext {
     variant: rules.variant,
     seepNow: opening ? rules.seepFirstPlay : lastPlay ? rules.seepLastPlay : rules.seepValue,
     seepNext: rules.seepValue,
+    thirty: rules.variant === 'THIRTY',
     oppHolds: (v) => chanceHolds(byValue[v] ?? 0, oppHand, unseen.length),
   };
 }

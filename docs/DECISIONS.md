@@ -285,3 +285,74 @@ resolve or dismiss them with a note.
 `@fastify/cors` allows only GET/HEAD/POST by default. That silently broke browser `PATCH /me` and every admin
 `PUT/PATCH/DELETE`; a failed preflight shows up as "cannot reach the server". All methods the apps use are now
 allowed. A backend test covers the preflight and an E2E test covers editing a profile.
+
+**R-017 — THIRTY (Punjab) interpretations** · 2026-12-08
+RULES.md §9.3 leaves some points open; these are the choices made:
+
+- **Table sizes:** THIRTY is a two-sided lead game ("won at a 30-point lead"), and 4 bonus points can't split
+  cleanly three ways, so it is available for **FOUR and TWO only**. THREE rejects it with `VARIANT_NOT_SUPPORTED`.
+- **More cards:** 4 points to the side with the most captured cards. On a tie, split equally when
+  `thirtySplitCardsOnTie` is set (default; 2/2), otherwise nobody gets them. The points are included in
+  `cardPoints` and shown separately as `moreCards`.
+- **Satthi:** a side whose card points (including the more-cards bonus) reach all 30 scores 60 card points; seeps
+  are added on top. Reported as `satthi`.
+- **Seeps:** every seep scores the capture value of the sweeping card, on the opening move and on the last play too.
+  The HUNDRED seep values (`seepValue`, `seepFirstPlay`, `seepLastPlay`) do not apply.
+- **Minimum rule:** off in THIRTY whatever the config says.
+- **Winning:** the lead target is `thirtyLeadTarget` (default 30), with `baazisToWin` applied as in HUNDRED.
+- **Floor redeal:** if 10♦ or 9♠ is among the 4 opening floor cards, the same dealer redeals at once. It is checked
+  before the void-hand rule and does not count toward `maxRedeals`. The `REDEAL` event carries
+  `reason: 'FLOOR_POINT_CARD'` and the `shownFloor` (the cards are reshuffled, so showing them reveals nothing).
+
+**A-033 — CSRF and origin checks** · 2026-12-08
+On top of SameSite=Lax httpOnly cookies:
+
+- REST requests whose `Origin` is present but not listed in `CORS_ORIGIN` (now a comma-separated list) are refused.
+- Every POST/PUT/PATCH/DELETE that is not using a Bearer token must send `x-seep-csrf: 1`. A custom header forces a
+  CORS preflight, which only allowed origins pass. The frontend client and the test harness always send it.
+- The Socket.IO handshake rejects foreign `Origin`s (`allowRequest`), because WebSockets are not covered by CORS.
+
+**A-034 — Security headers and rate limits** · 2026-12-08
+
+- The API sends `@fastify/helmet` headers with a deny-all CSP (it only serves JSON).
+- The web app sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, a referrer policy and a
+  restrictive permissions policy, and hides `X-Powered-By`. A full nonce-based script CSP is left for later.
+- Room creation is limited per user (`RATE_LIMIT_ROOMS_PER_MIN`, default 10). Chat was already limited (8 per 10 s).
+
+**A-035 — Chat sanitising and profanity filter** · 2026-12-08
+Chat text is cleaned in the shared schema: control characters become spaces, then whitespace is collapsed and
+trimmed, and the 200-character limit applies after cleaning. The UI renders chat as plain text only. An admin
+setting `profanityFilter` (default on) masks a short English/Hinglish word list server-side, matching whole words
+with common endings so names like "Scunthorpe" pass.
+
+**A-036 — PWA** · 2026-12-08
+
+- `app/manifest.ts` defines the app (start URL `/lobby`, standalone).
+- Original icons are rendered at build time with `next/og` from `lib/brand-icon.tsx`: favicon, Apple touch icon,
+  192/512 and a maskable 512, so no binary icon files are committed.
+- `public/sw.js` is an offline shell: Next static assets are cache-first; page navigations are network-first and
+  fall back to the cached page or `/offline`. API and socket traffic (another origin) is never cached.
+- It is registered only in production builds.
+
+**A-037 — Error tracking** · 2026-12-08
+`@seep/shared/telemetry` builds Sentry-format envelopes (pure). The backend `ErrorReporter` (`SENTRY_DSN`) and
+browser reporter (`NEXT_PUBLIC_SENTRY_DSN`) POST them, fire-and-forget, to Sentry or a compatible service such as
+GlitchTip. No SDK dependency; nothing is sent unless a DSN is set. They are hooked into:
+
+- the backend: 500s, socket handler failures, room tick and bot failures, unhandled rejections
+- the browser: window errors, unhandled rejections, and the route error boundary
+
+**A-038 — Table rendering performance** · 2026-12-08
+The turn countdown (10 Hz) and emote bubbles used to live in `GameTable`, so the whole table re-rendered about 12
+times a second. Now `SeatTimerRing`, `TurnSeconds` (with the tick sound) and `EmoteBubble` subscribe to their own
+store slices and tick on their own. `GameTable` reads the store through a shallow selector, so chat no longer
+re-renders the table. `PlayerSeat`, `Floor`, `MyHand` and `ScorePanel` are memoized with stable callbacks and
+memoized vectors.
+
+**A-039 — Accessibility** · 2026-12-08
+
+- An automated axe-core audit (WCAG 2.0/2.1 A and AA, colour contrast included) runs in Playwright on landing,
+  sign-in, how-to-play, leaderboard, lobby, room lobby and the live game table.
+- Interactive cards and house piles are named by visually hidden text, with their artwork `aria-hidden`; static
+  cards are `role="img"` with a label.
+- A "Skip to content" link, keyboard play, reduced motion and the four-colour deck are already in place.

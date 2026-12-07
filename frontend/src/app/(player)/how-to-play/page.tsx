@@ -237,6 +237,10 @@ const RULES: { title: string; body: string }[] = [
     title: 'Winning',
     body: '4 players: two teams (partners opposite). 2 players: one-on-one with reserve hands for a second half. Get ahead by the baazi target (100 points) to win. 3 players: first to 200.',
   },
+  {
+    title: '30-point variant (Punjab)',
+    body: 'For 2 or 4 players. Only a few cards score: 10♦ = 12, 9♠ = 9, 2♠ = 1, each ace = 1, plus 4 for capturing more cards (2 each on a tie). A seep scores the value of the card that made it. If 10♦ or 9♠ lands on the opening floor, the cards are dealt again. Taking all 30 points in a deal (satthi) scores 60. First side 30 points ahead wins.',
+  },
 ];
 
 export default function HowToPlayPage() {

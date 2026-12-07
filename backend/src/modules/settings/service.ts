@@ -10,6 +10,7 @@ const KEYS: SettingKey[] = [
   'reconnectGraceSeconds',
   'dailyChipAmount',
   'maintenanceMode',
+  'profanityFilter',
   'defaultRules',
 ];
 
@@ -35,6 +36,7 @@ export class SettingsService {
       reconnectGraceSeconds: this.env.RECONNECT_GRACE_SECONDS,
       dailyChipAmount: this.env.DAILY_CHIPS,
       maintenanceMode: false,
+      profanityFilter: true,
       defaultRules: { FOUR: {}, THREE: {}, TWO: {} },
     };
   }
@@ -47,6 +49,7 @@ export class SettingsService {
         s.reconnectGraceSeconds = value;
       if (key === 'dailyChipAmount' && typeof value === 'number') s.dailyChipAmount = value;
       if (key === 'maintenanceMode' && typeof value === 'boolean') s.maintenanceMode = value;
+      if (key === 'profanityFilter' && typeof value === 'boolean') s.profanityFilter = value;
       if (key === 'defaultRules' && value && typeof value === 'object') {
         const v = value as Partial<Record<TableMode, Partial<RuleConfig>>>;
         for (const mode of TABLE_MODES) s.defaultRules[mode] = { ...(v[mode] ?? {}) };

@@ -74,7 +74,7 @@ PHASE 0: DONE
 
 **Known gaps / notes**
 
-- THIRTY variant scoring and its redeal rule are deferred to Phase 6 by design.
+- THIRTY variant scoring and its redeal rule were deferred to Phase 6 (done, see R-017).
 - `getLegalMoves` omits BUILD-onto-an-existing-value moves (the equivalent CEMENT is listed instead). See R-003.
 - Performance: about 13–48 ms per random deal including legal-move enumeration. Pathological floors with many small
   loose cards and PLAYER_CHOICE absorption can produce large build lists. Fine for now; revisit for the hard bot.
@@ -258,3 +258,61 @@ PHASE 4: DONE
   The library itself works without it.
 
 PHASE 5: DONE
+
+## PHASE 6 — Polish, variants, hardening
+
+**Built**
+
+- THIRTY (Punjab) variant in the engine:
+  - points 10♦=12, 9♠=9, 2♠=1, aces 1, plus 4 for more cards (2/2 on a tie)
+  - floor redeal on 10♦/9♠
+  - a seep scores the sweeping card's value
+  - no minimum rule; won at a 30 lead
+  - satthi scores 60
+  - interpretations in R-017; not offered for 3 players
+- THIRTY across the stack: room creation, bots (medium seep values; hard rollouts use `scoreDeal`), UI (score
+  target, deal summary "more cards" / satthi, redeal explanations in chat), how-to-play.
+- Room-creation and host rules editor share `RuleOptions`: variant, baazi / target / lead target, seep value,
+  minimum rule (also for 3 players), second-half rebid (2 players), THIRTY tie split.
+- Sound and haptics: house "snap", bid chip, chat ping, win/lose stingers, capture vibration (plus the existing
+  turn/seep ones).
+- Performance: the countdown and emotes are isolated in small self-updating components; shallow store selector;
+  memoized table parts (A-038).
+- Security (A-033–A-035): helmet, web security headers, CSRF header + Origin checks, socket origin check,
+  multi-origin CORS, per-user room-creation rate limit, chat sanitising fix, profanity filter (admin toggle).
+- PWA (A-036): manifest, generated original icons, offline page, service worker.
+- Accessibility (A-039): axe audit with fixes, skip link.
+- Error tracking hooks (A-037), Sentry/GlitchTip-compatible, optional via env.
+
+**Verified (2026-12-08)**
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared 119, frontend 17, backend 63) and `pnpm build` pass.
+- Engine coverage stays ≥ 95% lines. THIRTY tests:
+  - every §9.3 rule
+  - random-play properties in FOUR and TWO: 30 card points per deal or a 60 satthi, invariants, exact replay
+  - a full THIRTY match over sockets (4 players)
+- Bots in THIRTY (TWO): medium beat easy 198/200; hard beat medium 62/64 (12 iterations).
+- Security tests: helmet headers; a write without the CSRF header gets 403; a foreign Origin gets 403 on REST and on
+  the socket handshake; Bearer is exempt; room-creation limit (429); profanity masked and the toggle works; chat
+  control characters are stripped.
+- Playwright (`pnpm test:e2e`, 15 tests): adds a THIRTY room through the UI and axe audits of 7 screens with no
+  violations.
+- Production build: manifest, 512 px PNG icon and security headers served correctly.
+
+**Bugs found and fixed**
+
+- Chat trimmed before stripping control characters, so a trailing control character left trailing whitespace.
+
+**Known gaps / notes**
+
+- Lighthouse was not run: the `pnpm dlx lighthouse` download was blocked by this environment's permission policy.
+  To run it yourself:
+
+  ```
+  pnpm --filter @seep/frontend build && pnpm --filter @seep/frontend exec next start --port 3200
+  pnpm dlx lighthouse@12 http://localhost:3200/ --view
+  ```
+
+- The script CSP is not nonce-based yet (framing is blocked).
+
+PHASE 6: DONE

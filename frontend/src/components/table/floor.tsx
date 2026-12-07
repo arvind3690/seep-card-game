@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import type { CardId, House, SeatView } from '@seep/shared';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PlayingCard } from '@/components/cards/playing-card';
@@ -56,9 +57,6 @@ function HousePile({
       onClick={onClick}
       disabled={!target}
       data-testid={`house-${house.id}`}
-      aria-label={`House of ${house.value}${house.cemented ? ', pakka' : ''}, ${house.cardIds.length} cards, owned by ${owners
-        .map((o) => o.username)
-        .join(' and ')}`}
       className={cn(
         'relative rounded-lg p-1 outline-none focus-visible:ring-2 focus-visible:ring-gold-light',
         target && 'cursor-pointer',
@@ -66,20 +64,35 @@ function HousePile({
       )}
       style={{ width: cardWidth + offset * (shown.length - 1) + 8, height: cardWidth * 1.4 + 8 }}
     >
+      {/* The button is named by this text; the visual parts below are decorative for screen readers. */}
+      <span className="sr-only">
+        {`House of ${house.value}${house.cemented ? ', pakka' : ''}, ${house.cardIds.length} cards, owned by ${owners
+          .map((o) => o.username)
+          .join(' and ')}`}
+      </span>
       {shown.map((id, i) => (
-        <div key={id} className="absolute top-1" style={{ left: 4 + i * offset }}>
+        <div key={id} className="absolute top-1" style={{ left: 4 + i * offset }} aria-hidden>
           <PlayingCard id={id} width={cardWidth} layoutId={`card-${id}`} />
         </div>
       ))}
-      <span className="absolute -top-3 left-1/2 z-10 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border-2 border-black bg-gradient-to-b from-gold-light to-gold font-display text-sm font-bold text-black shadow-lg">
+      <span
+        aria-hidden
+        className="absolute -top-3 left-1/2 z-10 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border-2 border-black bg-gradient-to-b from-gold-light to-gold font-display text-sm font-bold text-black shadow-lg"
+      >
         {house.value}
       </span>
       {house.cemented && (
-        <span className="absolute right-0 bottom-3 z-10 -rotate-12 rounded border-2 border-red-800 bg-red-700/90 px-1.5 font-display text-[10px] font-bold tracking-wider text-white shadow">
+        <span
+          aria-hidden
+          className="absolute right-0 bottom-3 z-10 -rotate-12 rounded border-2 border-red-800 bg-red-700/90 px-1.5 font-display text-[10px] font-bold tracking-wider text-white shadow"
+        >
           PAKKA
         </span>
       )}
-      <span className="absolute -bottom-3 left-1/2 z-10 flex -translate-x-1/2 -space-x-2">
+      <span
+        aria-hidden
+        className="absolute -bottom-3 left-1/2 z-10 flex -translate-x-1/2 -space-x-2"
+      >
         {owners.map((o) => (
           <span key={o.seat} title={o.username ?? ''} className="rounded-full ring-2 ring-black">
             <Avatar avatar={o.avatar} size={20} />
@@ -90,7 +103,7 @@ function HousePile({
   );
 }
 
-export function Floor({
+export const Floor = memo(function Floor({
   loose,
   faceDownCount,
   houses,
@@ -164,4 +177,4 @@ export function Floor({
       )}
     </div>
   );
-}
+});

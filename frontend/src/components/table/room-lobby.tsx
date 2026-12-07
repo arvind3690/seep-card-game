@@ -1,6 +1,6 @@
 'use client';
 
-import type { BotLevel, RoomView, SeatView } from '@seep/shared';
+import type { BotLevel, RoomView, RuleConfig, SeatView } from '@seep/shared';
 import {
   Bot,
   Check,
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { ReportButton } from '@/components/report-dialog';
+import { RuleOptions, rulesSummary } from '@/components/rule-options';
 import { cn } from '@/lib/utils';
 import { act, useGame } from '@/stores/game-store';
 import { sideColor } from './seat-layout';
@@ -176,15 +177,8 @@ function RulesEditor({
   const send = useGame((s) => s.send);
   const [timer, setTimer] = useState(room.turnTimerSeconds);
   const [visibility, setVisibility] = useState(room.visibility);
-  const [baazi, setBaazi] = useState(room.rules.baaziTarget);
-  const [target, setTarget] = useState(room.rules.targetScore);
-  const [minimumRule, setMinimumRule] = useState(room.rules.minimumRule);
-  const [seepValue, setSeepValue] = useState(room.rules.seepValue);
+  const [rules, setRules] = useState<Partial<RuleConfig>>(room.rules);
   async function save(): Promise<void> {
-    const rules =
-      room.mode === 'THREE'
-        ? { targetScore: target, seepValue }
-        : { baaziTarget: baazi, minimumRule, seepValue };
     if (await act(send('room:updateConfig', { rules, visibility, turnTimerSeconds: timer })))
       onClose();
   }
@@ -207,65 +201,7 @@ function RulesEditor({
             ))}
           </select>
         </div>
-        {room.mode === 'THREE' ? (
-          <div className="space-y-1">
-            <Label htmlFor="r-target">Play to</Label>
-            <select
-              id="r-target"
-              className={select}
-              value={target}
-              onChange={(e) => setTarget(Number(e.target.value))}
-            >
-              {[100, 200, 300].map((s) => (
-                <option key={s} value={s}>
-                  {s} points
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <>
-            <div className="space-y-1">
-              <Label htmlFor="r-baazi">Baazi target</Label>
-              <select
-                id="r-baazi"
-                className={select}
-                value={baazi}
-                onChange={(e) => setBaazi(Number(e.target.value))}
-              >
-                {[50, 100, 150, 200].map((s) => (
-                  <option key={s} value={s}>
-                    {s} points
-                  </option>
-                ))}
-              </select>
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={minimumRule}
-                onChange={(e) => setMinimumRule(e.target.checked)}
-                className="accent-[#D4AF37]"
-              />
-              Minimum rule (9 points)
-            </label>
-          </>
-        )}
-        <div className="space-y-1">
-          <Label htmlFor="r-seep">Seep value</Label>
-          <select
-            id="r-seep"
-            className={select}
-            value={seepValue}
-            onChange={(e) => setSeepValue(Number(e.target.value))}
-          >
-            {[25, 50, 75, 100].map((s) => (
-              <option key={s} value={s}>
-                {s} points
-              </option>
-            ))}
-          </select>
-        </div>
+        <RuleOptions mode={room.mode} value={rules} onChange={setRules} />
         <div className="space-y-1">
           <Label htmlFor="r-vis">Visibility</Label>
           <select
@@ -356,10 +292,7 @@ export function RoomLobby({ room, myUserId }: { room: RoomView; myUserId: string
             · {room.visibility === 'PUBLIC' ? 'Public' : 'Private'}
           </p>
           <p>
-            {room.mode === 'THREE'
-              ? `Play to ${room.rules.targetScore}`
-              : `Baazi ${room.rules.baaziTarget}`}{' '}
-            · Seep {room.rules.seepValue} · {room.turnTimerSeconds}s turns
+            {rulesSummary(room.mode, room.rules)} · {room.turnTimerSeconds}s turns
           </p>
         </div>
       </div>

@@ -76,6 +76,7 @@ export const adminSettingsBodySchema = z
     reconnectGraceSeconds: z.number().int().min(15).max(600),
     dailyChipAmount: z.number().int().min(0).max(100_000),
     maintenanceMode: z.boolean(),
+    profanityFilter: z.boolean(),
     defaultRules: z.object({
       FOUR: ruleOverridesSchema,
       THREE: ruleOverridesSchema,
