@@ -39,15 +39,17 @@ The backend health check is at <http://localhost:4000/health>.
 
 ## Scripts (run from the repo root)
 
-| Script                   | What it does                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`               | Runs frontend and backend in watch mode                                                                   |
-| `pnpm build`             | Builds every package                                                                                      |
-| `pnpm test`              | Vitest in every package                                                                                   |
-| `pnpm test:e2e`          | Playwright E2E (frontend); run `pnpm --filter @seep/frontend exec playwright install chromium` once first |
-| `pnpm lint`              | ESLint in every package + Prettier check                                                                  |
-| `pnpm format`            | Prettier write                                                                                            |
-| `pnpm typecheck`         | `tsc --noEmit` in every package                                                                           |
-| `pnpm db:up` / `db:down` | Start/stop the Docker services                                                                            |
-| `pnpm db:migrate`        | `prisma migrate dev`                                                                                      |
-| `pnpm db:seed`           | Seeds the database                                                                                        |
+| Script                                     | What it does                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                                 | Runs frontend and backend in watch mode                                                                                        |
+| `pnpm build`                               | Builds every package                                                                                                           |
+| `pnpm test`                                | Vitest in every package                                                                                                        |
+| `pnpm --filter @seep/shared play`          | Engine sanity CLI: plays random full matches in all modes and prints the move log (`--mode`, `--seed`, `--matches`, `--quiet`) |
+| `pnpm --filter @seep/shared test:coverage` | Engine tests with coverage (≥ 95% lines on `shared/src/engine`)                                                                |
+| `pnpm test:e2e`                            | Playwright E2E (frontend); run `pnpm --filter @seep/frontend exec playwright install chromium` once first                      |
+| `pnpm lint`                                | ESLint in every package + Prettier check                                                                                       |
+| `pnpm format`                              | Prettier write                                                                                                                 |
+| `pnpm typecheck`                           | `tsc --noEmit` in every package                                                                                                |
+| `pnpm db:up` / `db:down`                   | Start/stop the Docker services                                                                                                 |
+| `pnpm db:migrate`                          | `prisma migrate dev`                                                                                                           |
+| `pnpm db:seed`                             | Seeds the database                                                                                                             |

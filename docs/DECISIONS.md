@@ -5,7 +5,82 @@ Format: **ID — title** · date · context → decision → consequences.
 
 ## Rule interpretations
 
-_None yet (engine work starts in Phase 1)._
+**R-001 — Extra `NOT_STARTED` phase; deal start and half time are explicit calls** · 2026-12-07
+RULES.md lists phases BIDDING…MATCH_OVER. `createMatch` returns `NOT_STARTED`; `startDeal` (from `NOT_STARTED` or
+`DEAL_SCORED`) and `startSecondHalf` (from `HALF_BREAK`, TWO only) are separate engine calls so the server can pause
+for animations. `…WithEvents` variants return events. `replay` and `advance` perform these transitions automatically,
+so a match is still reproducible from `seed + [{playerId, move}]`.
+
+**R-002 — Dealing order** · 2026-12-07
+Each deal shuffles a fresh deck with the seeded RNG: cards 1–4 go to the bidder, 5–8 face down to the floor. The rest
+is dealt after the opening move, in packets of up to 4 starting with the bidder and going counterclockwise, until
+every hand is full (bidder one fewer, having played). In TWO the remaining 24 become reserve hands: the first 12 are
+the bidder's, the next 12 the dealer's. A void deal reshuffles from the current RNG state.
+
+**R-003 — BUILD onto an existing house value** · 2026-12-07
+`validateMove` accepts a BUILD whose value matches an existing house (§5.1 merge): the result is one cemented house,
+owners combined with the mover. `getLegalMoves` does not list these, because an equivalent CEMENT on that house is
+always listed (same pile; CEMENT never carries more obligation). This keeps the UI's move list free of duplicates.
+
+**R-004 — `looseCardIds` lists every loose card going into the house** · 2026-12-07
+For BUILD/BREAK/CEMENT, `looseCardIds` is the full set of floor cards that join the pile, i.e. the cards that make
+the value plus any absorbed V-sets. Single loose cards of value V are mandatory (`MUST_ABSORB_LOOSE` if missing);
+with `absorbLooseSums: 'MAXIMAL'`, leaving any loose V-set is `ABSORB_NOT_MAXIMAL`. The engine checks that the pile
+partitions into copies of V. A new house is cemented when it holds 2+ copies of V, or after a merge or CEMENT.
+
+**R-005 — Breaking a partner's house (FOUR)** · 2026-12-07
+§5.2 only forbids breaking a house the mover owns, so breaking a partner's ordinary house is allowed by default.
+New config `allowBreakPartnerHouse` (default `true`) can forbid it (`CANNOT_BREAK_PARTNER_HOUSE`). Ignored outside FOUR.
+
+**R-006 — CEMENT ownership** · 2026-12-07
+Mover already an owner → owners unchanged. In FOUR, if the mover's partner is among the owners → owners unchanged
+and no obligation (§5.3, also when the house is co-owned by an opponent). Otherwise the mover becomes a co-owner.
+The ownership invariant is then checked for everyone.
+
+**R-007 — `maxRedeals` exceeded** · 2026-12-07
+Default unlimited. If set and the number of consecutive void deals exceeds it, the deal passes to `next(dealer)`
+(REDEAL event has `dealerChanged: true`) and the count restarts.
+
+**R-008 — Seep kinds** · 2026-12-07
+FIRST (`seepFirstPlay`, 25) only for the bidder's opening move of the deal. LAST (`seepLastPlay`, 0) for the final
+card play of the deal (TWO: of the second half). TWO first half's last play is NORMAL unless
+`firstHalfLastSeepIsLastPlay` is set. A second-half rebid opening (`rebidSecondHalf`) scores a NORMAL seep.
+Every seep produces a SEEP event and a `SeepRecord`, even when worth 0.
+
+**R-009 — Dealer rotation details (§9.2)** · 2026-12-07
+"Ahead" is judged by the running lead after adding the deal (before any baazi reset). If a baazi was won (target or
+minimum rule), the winning side counts as ahead. FOUR: the next dealer is then the partner of whoever would have
+dealt. TWO: `next(dealer)`. THREE: always `next(dealer)`.
+
+**R-010 — Minimum rule edge cases** · 2026-12-07
+Both FOUR/TWO sides below the minimum can't happen (card points total 100); if it did, nothing changes. THREE with
+`minimumRule` turned on: a player under `minimumPoints` adds 0 for that deal.
+
+**R-011 — THREE match end** · 2026-12-07
+After a deal, if the highest cumulative total is ≥ `targetScore` and held by exactly one player, that player wins.
+A tie for the highest total continues with another deal.
+
+**R-012 — Second half in TWO** · 2026-12-07
+Turn order just continues, so the bidder plays first in the second half. With `rebidSecondHalf`, that player bids
+(same 9–13 rule against their new hand) and the opening restriction of §3.6 applies. If they hold no 9+, the rebid
+is skipped.
+
+**R-013 — Error precedence for THROW** · 2026-12-07
+Throwing the last card matching an owned house reports `MUST_HOLD_HOUSE_CARD` (clearer message), even though that
+card could also capture the house (`MUST_CAPTURE`).
+
+**R-014 — Capture options are distinct card unions** · 2026-12-07
+`getLegalMoves` lists one CAPTURE per distinct maximal set of captured cards (house target first, then loose sets).
+Different groupings of the same cards are the same outcome and appear once. `validateMove` accepts any valid grouping.
+
+**R-015 — THIRTY variant stub** · 2026-12-07
+`variant: 'THIRTY'` is in `RuleConfig` with its config fields, and `cardPoints(id, 'THIRTY')` is implemented, but
+`createMatch` throws `VARIANT_NOT_SUPPORTED` until Phase 6.
+
+**R-016 — Event redaction** · 2026-12-07
+Events carry full card ids. Before sending, `redactEventsFor(state, events, viewer)` empties `cardIds` of other
+players' DEALT / RESERVE_PICKED events and of face-down FLOOR_DEALT events (counts stay). The REDEAL event's
+`shownHand` is public, since the void hand is shown (§3.5).
 
 ## Architecture
 
@@ -48,3 +123,21 @@ because it needs browsers installed (`pnpm --filter @seep/frontend exec playwrig
 `/admin` exists in Phase 0 as an unguarded placeholder with its own layout. The role-checking Next.js
 middleware/proxy and backend ADMIN checks come in Phase 5, together with the first real admin data. Phase 0 has no
 admin data or actions to protect.
+
+**A-008 — Engine structure** · 2026-12-07
+`shared/src/engine` is split into `cards`, `config`, `rng` (xmur3 hash + mulberry32; the uint32 state lives in
+`MatchState.rng`), `combos` (subset sums over bigint masks, so any floor size works), `rules` (`resolvePlay`: one
+card play → new floor or error), `legal` (enumerates candidates and confirms each through `resolvePlay`, so the list
+and the validator can't disagree), `validate`, `match` (lifecycle, `applyMove`, `replay`), `scoring` and `redact`.
+`applyMove` deep-clones the state and never mutates its input. Hidden fields (`stock`, `reserves`, `rng`, `seed`)
+stay in `MatchState`; only `redactFor` views may leave the server.
+
+**A-009 — Engine CLI** · 2026-12-07
+`pnpm --filter @seep/shared play [--mode FOUR|THREE|TWO] [--seed s] [--matches n] [--quiet]` lives in
+`shared/src/cli/play.ts`, outside `src/engine`, and runs through `tsx`. It plays random legal matches and checks card
+conservation after every move.
+
+**A-010 — Engine tests** · 2026-12-07
+Engine tests live in `shared/tests/engine`. Coverage (`pnpm --filter @seep/shared test:coverage`) is measured on
+`src/engine` with a 95% line threshold. The property suite runs about 1,800 random deals per run (300 per mode per
+absorb setting). Set `SEEP_PROPERTY_RUNS` to change that.
