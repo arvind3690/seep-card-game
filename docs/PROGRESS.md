@@ -157,3 +157,43 @@ PHASE 2: DONE
 - Hand-built screenshots are not committed; README screenshots come in Phase 7.
 
 PHASE 3: DONE
+
+## PHASE 4 — Bots
+
+**Built**
+
+- `backend/src/bots`:
+  - `types` (`BotInput` = redacted view + public memory)
+  - `memory` (cards captured face up this deal, from public events)
+  - `knowledge` (unseen cards, hypergeometric holding odds, seep-able values via equal-sum partition, floor after a
+    move)
+  - `medium` (one-ply heuristic + bidding)
+  - `hard` (determinization + medium-policy rollouts, time or iteration budget, yields to the event loop)
+  - `index` (`decideBotMove`, easy policy, `safeMove` for timeouts)
+- Server: bot decisions run outside the room lock and are applied only if the position is unchanged (`botThinking`).
+  Public bot memory is stored in the room record. Hard bots' thinking counts toward the 0.8–2.0 s human-like delay
+  (`BOT_HARD_BUDGET_MS`, default 900). Takeover bots play at medium.
+- `pnpm --filter @seep/backend bench:bots` benchmark on worker threads.
+
+**Verified (2026-12-08)**
+
+- Benchmarks (TWO, 500 matches each, sides alternating; hard at a fixed 12 iterations per decision):
+  - medium vs easy: medium won **500/500 (100%)** — target > 70%.
+  - hard vs medium: hard won **466/500 (93.2% ± 2.2%)** — target > 60%. Average hard decision 95 ms, max 595 ms.
+  - Extra check in FOUR (teams), 80 matches: hard won 72/80 (90%).
+- Bot tests (`tests/bots.test.ts`):
+  - knowledge helpers
+  - every level plays legal moves on random positions in all 3 modes, and memory stays consistent with the view
+  - sampled worlds look identical to the real game from the bot's seat (and house owners hold the value)
+  - reshuffling the opponents' hidden hands never changes any level's decision
+  - medium tactics (take the seep, avoid leaving a sweepable floor, take the 10♦)
+  - hard finds the seep and answers in under 1.5 s with the default budget
+- Server tests: a human vs a hard bot and medium bots each play full matches over sockets; replay and leak checks pass.
+
+**Known gaps / notes**
+
+- Hard bot strength scales with the time budget; the benchmark uses a small fixed budget for speed, so in-game hard
+  bots (≈900 ms) are at least as strong as measured.
+- Easy is weak on purpose (random play); it loses almost every match to medium.
+
+PHASE 4: DONE

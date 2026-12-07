@@ -51,6 +51,7 @@ export async function startServer(overrides: Record<string, string> = {}): Promi
     REDIS_PREFIX: prefix,
     BOT_DELAY_MIN_MS: '0',
     BOT_DELAY_MAX_MS: '0',
+    BOT_HARD_BUDGET_MS: '60',
     DEAL_PAUSE_MS: '0',
     SWEEP_INTERVAL_MS: '1000',
     RATE_LIMIT_REST_PER_MIN: '100000',

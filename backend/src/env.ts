@@ -33,6 +33,8 @@ const envSchema = z.object({
   DEAL_PAUSE_MS: z.coerce.number().int().min(0).default(4000),
   BOT_DELAY_MIN_MS: z.coerce.number().int().min(0).default(800),
   BOT_DELAY_MAX_MS: z.coerce.number().int().min(0).default(2000),
+  /** Hard bot thinking budget per move (counts towards the human-like delay). Must stay well under 1.5 s. */
+  BOT_HARD_BUDGET_MS: z.coerce.number().int().min(50).max(1400).default(900),
   /** Multiplies turn timer, reconnect grace and idle cleanup (tests use a small value). */
   TIMER_SCALE: z.coerce.number().positive().max(10).default(1),
   /** How often the room sweeper checks for overdue deadlines and idle rooms. */

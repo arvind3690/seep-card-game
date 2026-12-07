@@ -1,7 +1,15 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+const openContexts: BrowserContext[] = [];
+
+/** Closes every context opened by `newPlayer` (call in afterEach so finished rooms stop playing). */
+export async function closePlayers(): Promise<void> {
+  await Promise.all(openContexts.splice(0).map((c) => c.close().catch(() => undefined)));
+}
 
 export async function newPlayer(browser: Browser, nickname: string): Promise<Page> {
   const context = await browser.newContext();
+  openContexts.push(context);
   const page = await context.newPage();
   await page.goto('/auth?mode=guest');
   await page.getByLabel('Pick a nickname').fill(nickname);
@@ -72,6 +80,10 @@ export async function playUntil(
   throw new Error(`playUntil timed out after ${actions} actions`);
 }
 
+/** A deal has been scored: the deal summary is up, or the match ended on that deal (match-over modal). */
 export async function dealScored(page: Page): Promise<boolean> {
-  return (await page.getByTestId('deal-summary').count()) > 0;
+  return (
+    (await page.getByTestId('deal-summary').count()) > 0 ||
+    (await page.getByTestId('match-ended').count()) > 0
+  );
 }

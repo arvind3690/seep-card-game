@@ -1,3 +1,4 @@
+import type { BotMemory } from '../bots/types';
 import {
   seatCount,
   sideOf,
@@ -56,6 +57,10 @@ export interface GameRecord {
   eventSeq: number;
   turnDeadline: { seat: Seat; endsAt: number } | null;
   botAt: number | null;
+  /** A bot decision is being computed outside the room lock; the result only applies if this still matches. */
+  botThinking: { seat: Seat; dealIndex: number; moveSeq: number; since: number } | null;
+  /** Public memory for bots (cards captured face up this deal). Never sent to clients. */
+  botMemory: BotMemory;
   /** When to start the next deal / second half. */
   phaseAt: number | null;
   seepsBySeat: number[];

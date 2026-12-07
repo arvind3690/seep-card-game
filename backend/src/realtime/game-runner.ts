@@ -21,7 +21,7 @@ import {
   type Seat,
   type Viewer,
 } from '@seep/shared';
-import { chooseBotMove, safeMove } from '../bots';
+import { emptyMemory, rememberEvents, safeMove, type BotInput, type BotLevel } from '../bots';
 import { randomToken } from '../lib/ids';
 import type { MatchRecorder } from '../modules/game/recorder';
 import type { Outbox } from './outbox';
@@ -40,6 +40,8 @@ export interface GameTiming {
   /** Turn timer for a room, in ms (already scaled). */
   turnMs: (room: RoomRecord) => number;
   botDelayMs: () => number;
+  /** Hard bot thinking budget (ms). */
+  hardBudgetMs: number;
   dealPauseMs: number;
 }
 
@@ -96,8 +98,11 @@ export function scheduleTurn(room: RoomRecord, out: Outbox, deps: GameDeps): voi
   const seat = g.state.turn;
   const s = room.seats[seat];
   const now = deps.timing.now();
+  g.botThinking = null;
   if (!s || s.kind === 'BOT' || s.botControlled) {
-    g.botAt = now + deps.timing.botDelayMs();
+    // The hard bot's thinking time is part of its human-like delay.
+    const thinking = botLevelOf(room, seat) === 'hard' ? deps.timing.hardBudgetMs : 0;
+    g.botAt = now + Math.max(0, deps.timing.botDelayMs() - thinking);
     out.emit(ROOM_CHANNEL(room.code), 'turn:timer', { seat, endsAt: null, durationMs: 0 });
     return;
   }
@@ -115,6 +120,7 @@ async function afterTransition(
   const g = room.game;
   if (!g) return;
   emitGame(room, out, events);
+  g.botMemory = rememberEvents(g.botMemory ?? emptyMemory(g.state.captured.length), events);
   for (const event of events) {
     if (event.type === 'SEEP') g.seepsBySeat[event.seat] = (g.seepsBySeat[event.seat] ?? 0) + 1;
     if (event.type === 'DEAL_ENDED' && g.dealDbId)
@@ -167,6 +173,8 @@ export async function startMatch(room: RoomRecord, out: Outbox, deps: GameDeps):
     eventSeq: 0,
     turnDeadline: null,
     botAt: null,
+    botThinking: null,
+    botMemory: emptyMemory(state.captured.length),
     phaseAt: null,
     seepsBySeat: room.seats.map(() => 0),
   };
@@ -240,15 +248,65 @@ export async function playTimeout(room: RoomRecord, out: Outbox, deps: GameDeps)
   await playMove(room, out, seat, move, 'TIMEOUT', deps);
 }
 
-/** Plays the bot move for the seat whose turn it is. Bots only see the redacted view. */
-export async function playBot(room: RoomRecord, out: Outbox, deps: GameDeps): Promise<void> {
-  const g = requireGame(room);
-  const seat = g.state.turn;
+/** Level of the bot acting for a seat (a takeover bot for a human seat plays at medium). */
+export function botLevelOf(room: RoomRecord, seat: Seat): BotLevel {
   const s = room.seats[seat];
-  if (!s) return;
-  const view = redactFor(g.state, playerIdAt(room, seat));
-  const move = chooseBotMove(view, s.botLevel ?? 'medium', deps.timing.random);
-  await playMove(room, out, seat, move, 'BOT', deps);
+  return s?.kind === 'BOT' ? (s.botLevel ?? 'medium') : 'medium';
+}
+
+/** What a bot needs to decide, captured under the room lock and decided outside it. */
+export interface BotTask {
+  code: string;
+  seat: Seat;
+  level: BotLevel;
+  input: BotInput;
+  key: { dealIndex: number; moveSeq: number };
+}
+
+/** Starts a bot turn: marks it as thinking and returns its redacted input (no hidden state). */
+export function beginBotTurn(room: RoomRecord, deps: GameDeps): BotTask | null {
+  const g = requireGame(room);
+  g.botAt = null;
+  if (!ACTIVE_PHASES.has(g.state.phase)) return null;
+  const seat = g.state.turn;
+  const key = { dealIndex: g.state.dealIndex, moveSeq: g.moveSeq };
+  g.botThinking = { seat, ...key, since: deps.timing.now() };
+  return {
+    code: room.code,
+    seat,
+    level: botLevelOf(room, seat),
+    input: {
+      view: redactFor(g.state, playerIdAt(room, seat)),
+      memory: g.botMemory ?? emptyMemory(g.state.captured.length),
+    },
+    key,
+  };
+}
+
+/** Plays a bot's decision if the position has not changed since it started thinking. */
+export async function finishBotTurn(
+  room: RoomRecord,
+  out: Outbox,
+  task: BotTask,
+  move: Move,
+  deps: GameDeps,
+): Promise<boolean> {
+  const g = room.game;
+  const t = g?.botThinking;
+  if (
+    !g ||
+    room.status !== 'PLAYING' ||
+    !t ||
+    t.seat !== task.seat ||
+    t.dealIndex !== task.key.dealIndex ||
+    t.moveSeq !== task.key.moveSeq ||
+    g.state.turn !== task.seat
+  ) {
+    return false;
+  }
+  g.botThinking = null;
+  await playMove(room, out, task.seat, move, 'BOT', deps);
+  return true;
 }
 
 export function emitPresence(room: RoomRecord, out: Outbox, seat: Seat): void {

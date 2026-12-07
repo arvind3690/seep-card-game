@@ -25,6 +25,7 @@ describe('full matches over sockets', () => {
   async function playFullMatch(
     mode: TableMode,
     humans: number,
+    botLevel: 'easy' | 'medium' | 'hard' = 'easy',
   ): Promise<{ players: Player[]; matchId: string }> {
     const players: Player[] = [];
     for (let i = 0; i < humans; i += 1) players.push(await player(server, `${mode}-p${i}`));
@@ -38,7 +39,7 @@ describe('full matches over sockets', () => {
     }
     const seats = room.seats.length;
     for (let seat = humans; seat < seats; seat += 1) {
-      await host.ok('room:addBot', { seat, level: 'easy' });
+      await host.ok('room:addBot', { seat, level: botLevel });
     }
     for (const p of players) p.autoplay = true;
     const started = await host.ok<{ matchId: string }>('game:start', {});
@@ -94,6 +95,24 @@ describe('full matches over sockets', () => {
       b.events.some((e) => e.type === 'RESERVE_PICKED'),
     );
     expect(picked).toBe(true);
+    players.forEach((p) => p.close());
+  }, 300_000);
+
+  it('TWO: a human against a hard bot (async Monte-Carlo decisions) plays a full match', async () => {
+    const { players, matchId } = await playFullMatch('TWO', 1, 'hard');
+    await checkMatch(matchId, players);
+    const bySource = await server.app.ctx.prisma.moveLog.groupBy({
+      by: ['source'],
+      where: { deal: { matchId } },
+      _count: true,
+    });
+    expect(bySource.find((s) => s.source === 'BOT')?._count ?? 0).toBeGreaterThan(10);
+    players.forEach((p) => p.close());
+  }, 300_000);
+
+  it('THREE: medium bots play a full match', async () => {
+    const { players, matchId } = await playFullMatch('THREE', 1, 'medium');
+    await checkMatch(matchId, players);
     players.forEach((p) => p.close());
   }, 300_000);
 

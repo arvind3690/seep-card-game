@@ -16,14 +16,16 @@ import {
   type Seat,
   type TableMode,
 } from '@seep/shared';
-import { botName } from '../bots';
+import { botName, decideBotMove, safeMove } from '../bots';
 import type { AppContext } from '../context';
 import { randomId } from '../lib/ids';
 import type { MatchRecorder } from '../modules/game/recorder';
 import {
   advancePhase,
   emitPresence,
-  playBot,
+  beginBotTurn,
+  finishBotTurn,
+  type BotTask,
   playMove,
   playTimeout,
   requireGame,
@@ -47,6 +49,9 @@ import {
 } from './room-model';
 import type { RoomStore } from './room-store';
 import { RoomError, type Actor, type GameSocket, type RealtimeServer } from './types';
+
+/** A bot that has been "thinking" this long (e.g. the server restarted mid-decision) is asked again. */
+const BOT_THINK_TIMEOUT_MS = 10_000;
 
 export interface RoomManagerOptions {
   ctx: AppContext;
@@ -87,6 +92,7 @@ export class RoomManager {
         now: () => Date.now(),
         random: this.random,
         turnMs: (room) => Math.round(room.turnTimerSeconds * 1000 * env.TIMER_SCALE),
+        hardBudgetMs: env.BOT_HARD_BUDGET_MS,
         botDelayMs: () => {
           const min = Math.min(env.BOT_DELAY_MIN_MS, env.BOT_DELAY_MAX_MS);
           const max = Math.max(env.BOT_DELAY_MIN_MS, env.BOT_DELAY_MAX_MS);
@@ -152,6 +158,7 @@ export class RoomManager {
     const g = room.status === 'PLAYING' ? room.game : null;
     if (g?.phaseAt != null) times.push(g.phaseAt);
     if (g?.botAt != null) times.push(g.botAt);
+    if (g?.botThinking) times.push(g.botThinking.since + BOT_THINK_TIMEOUT_MS);
     if (g?.turnDeadline) times.push(g.turnDeadline.endsAt);
     return times.length > 0 ? Math.min(...times) : null;
   }
@@ -213,11 +220,11 @@ export class RoomManager {
   async tick(code: string): Promise<void> {
     if (this.closed) return;
     try {
-      await this.mutate(code, async (room, out) => {
+      const task = await this.mutate(code, async (room, out): Promise<BotTask | null> => {
         const now = Date.now();
         if (room.emptySince !== null && now - room.emptySince >= this.idleMs) {
           await this.closeRoom(room, out, 'IDLE');
-          return;
+          return null;
         }
         for (const m of Object.values(room.members)) {
           if (!m.connected && m.disconnectedAt !== null && now - m.disconnectedAt >= this.graceMs) {
@@ -229,18 +236,54 @@ export class RoomManager {
         if (room.swapRequests.length !== before) out.roomChanged = true;
 
         const g = room.status === 'PLAYING' ? room.game : null;
-        if (!g) return;
+        if (!g) return null;
+        const staleThinking =
+          g.botThinking !== null && now - g.botThinking.since >= BOT_THINK_TIMEOUT_MS;
         if (g.phaseAt !== null && g.phaseAt <= now) await advancePhase(room, out, this.deps);
-        else if (g.botAt !== null && g.botAt <= now) await playBot(room, out, this.deps);
+        else if ((g.botAt !== null && g.botAt <= now) || staleThinking)
+          return beginBotTurn(room, this.deps);
         else if (g.turnDeadline && g.turnDeadline.endsAt <= now)
           await playTimeout(room, out, this.deps);
+        return null;
       });
+      if (task) void this.runBot(task);
     } catch (error) {
       if (error instanceof RoomError && error.code === 'ROOM_NOT_FOUND') {
         this.clearTimer(code);
         return;
       }
       this.ctx.log.error({ err: error, room: code }, 'room tick failed');
+    }
+  }
+
+  /** Decides a bot move outside the room lock, then plays it if the position is unchanged. */
+  private async runBot(task: BotTask): Promise<void> {
+    let move: Move;
+    try {
+      move = await decideBotMove(task.input, task.level, {
+        random: this.random,
+        budgetMs: this.ctx.env.BOT_HARD_BUDGET_MS,
+      });
+    } catch (error) {
+      this.ctx.log.error(
+        { err: error, room: task.code },
+        'bot decision failed; playing a safe move',
+      );
+      move = safeMove(task.input.view);
+    }
+    if (this.closed) return;
+    try {
+      await this.mutate(task.code, (room, out) => finishBotTurn(room, out, task, move, this.deps));
+    } catch (error) {
+      if (error instanceof RuleError) {
+        // Should not happen (bots pick from legalMoves); recover with a safe move on the next tick.
+        this.ctx.log.error({ err: error, room: task.code }, 'bot move rejected');
+        await this.mutate(task.code, (room, out) =>
+          finishBotTurn(room, out, task, safeMove(task.input.view), this.deps),
+        ).catch(() => undefined);
+      } else if (!(error instanceof RoomError && error.code === 'ROOM_NOT_FOUND')) {
+        this.ctx.log.error({ err: error, room: task.code }, 'bot move failed');
+      }
     }
   }
 

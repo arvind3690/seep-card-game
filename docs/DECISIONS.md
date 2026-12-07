@@ -217,3 +217,39 @@ move log.
 **A-023 — E2E isolation** · 2026-12-07
 Playwright starts its own backend on :4100 (fast bots, short deal pause, Redis prefix `seep-e2e:`) and its own
 Next dev server on :3100 with `NEXT_DIST_DIR=.next-e2e`, so it can run while `pnpm dev` is up.
+
+**A-024 — What bots may see** · 2026-12-08
+A bot receives `BotInput = { view: PublicMatchView, memory: BotMemory }`. The view is `redactFor(state, botId)`.
+The memory is the cards captured face up this deal, folded from public events (`CAPTURED`, `LEFTOVER_COLLECTED`,
+reset on `DEAL_STARTED`). A careful human at the table could track the same. Hidden state is not in the type, so a
+bot cannot read other hands, the deck or reserves. A test reshuffles the opponents' hands, checks the view is
+unchanged, and checks every level makes the same choice. The memory lives in the room record (`botMemory`) and is
+never emitted.
+
+**A-025 — Bot policies** · 2026-12-08
+
+- easy: a random legal move, preferring captures 60% of the time.
+- medium: one-ply scoring of every legal move: points taken + 0.3/card, seep bonus for this play (first/normal/last
+  values), minus `seepValue × P(next opponent holds a sweeping value)`, minus exposure of loose point cards, plus the
+  value of houses it can hold (weighted by the chance an opponent can take them). Odds come from the unseen cards
+  (hypergeometric). Bid: the value held most often, ties → higher.
+- hard: determinization. Sample hidden hands, reserves and stock consistent with hand counts, captured cards and
+  house ownership (owners must hold the house value). Keep the medium policy's top 6 candidates. Play each out to
+  the end of the deal (or half) with the medium policy, using full information inside the sampled world. Score =
+  own side's gain minus the best other side's gain. Every candidate is tried in the same sampled world (common
+  random numbers). Pick the best average.
+
+**A-026 — Bot turns on the server** · 2026-12-08
+When a bot's turn is due, the tick (under the room lock) records `botThinking` and takes a snapshot of the bot's
+input. The decision runs outside the lock: hard bots yield to the event loop every ~10 ms and stop at
+`BOT_HARD_BUDGET_MS` (default 900 ms, max 1.4 s). A second locked mutation plays the move only if the position is
+unchanged (same deal, move count and seat). A takeover, a resume or a restart therefore can't apply a stale move.
+Hard bots' thinking time is subtracted from the human-like delay (`BOT_DELAY_MIN/MAX_MS`, 0.8–2.0 s), so they don't
+feel slower. A `botThinking` older than 10 s (e.g. after a crash) is decided again. A human seat played by a bot
+uses the medium policy.
+
+**A-027 — Bot benchmark** · 2026-12-08
+`pnpm --filter @seep/backend bench:bots -- --a hard --b medium --matches 500 [--mode TWO] [--iterations N | --budget ms]`
+plays full matches on the engine across worker threads (one per core). Sides alternate every match. Hard uses a
+fixed iteration count in the benchmark so results are reproducible and 500 matches finish in minutes; the server
+uses the time budget, which allows more iterations.

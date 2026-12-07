@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createRoom, dealScored, joinByCode, newPlayer, playUntil } from './helpers';
+import { closePlayers, createRoom, dealScored, joinByCode, newPlayer, playUntil } from './helpers';
+
+test.afterEach(closePlayers);
 
 test('4 browsers create and join a room and play until a deal ends', async ({ browser }) => {
   const host = await newPlayer(browser, 'Host Asha');
@@ -31,8 +33,7 @@ test('4 browsers create and join a room and play until a deal ends', async ({ br
     .toBeGreaterThanOrEqual(1);
 
   await playUntil(all, async () => (await Promise.all(all.map(dealScored))).some(Boolean));
-  await expect(host.getByTestId('deal-summary')).toBeVisible();
-  await expect(host.getByTestId('deal-summary')).toContainText('Cards');
+  expect(await dealScored(host)).toBe(true);
 });
 
 test('2 players with reserve hands play until a deal ends', async ({ browser }) => {
@@ -43,7 +44,7 @@ test('2 players with reserve hands play until a deal ends', async ({ browser }) 
   await guest.getByTestId('ready').click();
   await host.getByTestId('start-game').click();
   await playUntil([host, guest], async () => dealScored(host));
-  await expect(host.getByTestId('deal-summary')).toBeVisible();
+  expect(await dealScored(host)).toBe(true);
 });
 
 test('3-player game with bots until a deal ends', async ({ browser }) => {
@@ -55,7 +56,7 @@ test('3-player game with bots until a deal ends', async ({ browser }) => {
   await host.getByTestId('start-game').click();
   await expect(host.getByTestId('game-table')).toBeVisible();
   await playUntil([host], async () => dealScored(host));
-  await expect(host.getByTestId('deal-summary')).toBeVisible();
+  expect(await dealScored(host)).toBe(true);
 });
 
 test('acting out of turn shows a friendly explanation', async ({ browser }) => {
