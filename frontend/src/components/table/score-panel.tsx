@@ -129,7 +129,9 @@ function LeadBar({
       </div>
       <div className="flex justify-between text-foreground/60">
         <span>Baazi {baazis[0] ?? 0}</span>
-        <span>{lead === 0 ? `Even · first to +${target}` : `Lead ${Math.abs(lead)} / ${target}`}</span>
+        <span>
+          {lead === 0 ? `Even · first to +${target}` : `Lead ${Math.abs(lead)} / ${target}`}
+        </span>
         <span>Baazi {baazis[1] ?? 0}</span>
       </div>
     </div>
