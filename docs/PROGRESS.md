@@ -36,3 +36,48 @@
 - Redis isn't wired into the backend yet (Phase 2: adapter, rate limiting, presence).
 
 PHASE 0: DONE
+
+## PHASE 1 — Game engine
+
+**Built**
+
+- `shared/src/engine`: a pure, deterministic Seep engine (no I/O, no clock, no `Math.random`, lint-enforced).
+  - Model: `Card`/`Suit`/`Rank`/`value()`, `House { id, cardIds, value, owners, cemented }`, `RuleConfig` with every
+    RULES.md `[config]` item and its default (`defaultRuleConfig(mode)`), `MatchConfig`, `MatchState` with phases
+    `NOT_STARTED | BIDDING | OPENING | PLAYING | HALF_BREAK | DEAL_SCORED | MATCH_OVER`.
+  - Seeded RNG (xmur3 + mulberry32). The RNG state is stored in `MatchState`, so play is fully reproducible.
+  - API (§12): `createMatch`, `startDeal`, `getLegalMoves`, `validateMove`, `applyMove`, `redactFor`, `scoreDeal`,
+    `replay`, plus `startSecondHalf`, `advance`, `settleDeal`, `redactEventsFor`, `…WithEvents` variants.
+  - FOUR, THREE and TWO modes (reserve hands, half break, optional second-half rebid). HUNDRED scoring with baazi lead,
+    9-point rule, dealer rotation and THREE target score. THIRTY: config fields and card points only; `createMatch`
+    rejects it with `VARIANT_NOT_SUPPORTED` until Phase 6.
+  - `getLegalMoves` enumerates every maximal capture, build (with absorption choices), break, cement and throw, and
+    confirms each through the same resolver `validateMove` uses.
+  - Rich `GameEvent`s (DEALT, REDEAL, BID_MADE, FLOOR_REVEALED, CARD_THROWN, HOUSE_BUILT/BROKEN/CEMENTED,
+    HOUSES_MERGED, CAPTURED, SEEP, HALF_ENDED, RESERVE_PICKED, LEFTOVER_COLLECTED, DEAL_ENDED, BAAZI_WON,
+    MATCH_ENDED, TURN). `RuleErrorCode`s come with friendly default messages.
+- `shared/src/schemas`: Zod `moveSchema`, `captureTargetSchema`, `cardIdSchema`, `ruleConfigSchema`,
+  `ruleOverridesSchema`.
+- CLI: `pnpm --filter @seep/shared play [--mode M] [--seed S] [--matches N] [--quiet]`.
+- Rule interpretations R-001…R-016 and architecture notes A-008…A-010 are in `docs/DECISIONS.md`.
+
+**Verified (2026-12-07)**
+
+- `pnpm install`, `pnpm lint` (ESLint + Prettier), `pnpm typecheck`, `pnpm test` and `pnpm build` all pass.
+- Shared: 105 tests. Scenarios cover every RULES.md §13 item (1–18) plus edge and error cases. fast-check
+  properties: about 1,800 random deals across all 3 modes and both absorb settings, checking 52-card conservation, no
+  duplicates, the ownership invariant, house rules after every move, card points = 100 per deal, no house at deal end,
+  every listed move validating, and `replay(seed, moves)` reproducing identical state for full matches.
+- Coverage of `shared/src/engine`: 99.56% lines, 98.9% statements, 93.5% branches (threshold 95% lines enforced in
+  `vitest.config.ts`).
+- The CLI played 60 full random matches (20 per mode) with no errors and card conservation checked after every move.
+
+**Known gaps / notes**
+
+- THIRTY variant scoring and its redeal rule are deferred to Phase 6 by design.
+- `getLegalMoves` omits BUILD-onto-an-existing-value moves (the equivalent CEMENT is listed instead). See R-003.
+- Performance: about 13–48 ms per random deal including legal-move enumeration. Pathological floors with many small
+  loose cards and PLAYER_CHOICE absorption can produce large build lists. Fine for now; revisit for the hard bot.
+- `docs/API.md` (REST and socket contracts) is unchanged. Phase 1 adds no endpoints.
+
+PHASE 1: DONE
