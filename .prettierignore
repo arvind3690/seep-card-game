@@ -1,6 +1,7 @@
 node_modules
 pnpm-lock.yaml
 .next
+.next-e2e
 dist
 coverage
 playwright-report

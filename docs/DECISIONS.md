@@ -176,3 +176,44 @@ Spectators get `redactFor(state, SPECTATOR)`: no hand, no legal moves, only publ
 Backend tests need Postgres and Redis (`docker compose up -d`). They use the `seep_test` database (created and
 migrated by `tests/support/global-setup.ts`, override with `TEST_DATABASE_URL`) and a random Redis key prefix per
 test server. A server-side emit observer feeds the hidden-information leak checker (`tests/support/leaks.ts`).
+
+**A-017 — Frontend state and server authority** · 2026-12-07
+Three Zustand stores: `session-store` (signed-in user), `game-store` (one socket per room page: room, redacted view,
+event batches, timer, chat, notices), and `settings-store` (persisted in localStorage: volume/mute, four-colour deck,
+reduced motion, hand sort, card back). The UI only offers moves taken from the server's `legalMoves`. "Throw…" is
+the one exception: it is always offered so the player can try it, and the server explains why it fails (e.g.
+`MUST_CAPTURE`). Error codes map to friendly text in `lib/moves.ts`.
+
+**A-018 — Move selection UX** · 2026-12-07
+Select a hand card → its legal moves appear in an action bar, and every floor card or house they touch glows gold.
+Hovering an option glows only that option's targets. Clicking a floor target narrows the options, and plays the move
+directly when only one is left. Keyboard: ←/→ card, ↑/↓ option, Enter play, Esc clear. A new position (hand, turn or
+deal) clears the selection.
+
+**A-019 — Animation approach** · 2026-12-07
+Cards use Framer Motion shared layout (`layoutId = card-<id>`), so a card moves from the hand to the floor or into a
+house without per-event choreography. Opponents' cards fly in from their seat. Captured cards sweep towards the
+capturer's seat, using the latest `CAPTURED` event. `SEEP` triggers the particle burst and banner, `DEAL_ENDED` the
+summary modal. `MotionConfig` follows the reduced-motion setting. Sounds are synthesized with Web Audio
+(`lib/sound.ts`), so there are no audio assets.
+
+**A-020 — Card art** · 2026-12-07
+All card art is original SVG in `components/cards/card-art.tsx`: hand-drawn suit paths, standard pip positions,
+and face cards drawn as framed emblems (King = crown, Queen = lotus, Jack = plume) rather than portraits. There are
+3 backs (royal, emerald, onyx) and a four-colour deck option (♦ blue, ♣ green).
+
+**A-021 — Table layout** · 2026-12-07
+The game table is a full-screen overlay (`fixed inset-0`) so phones in landscape get the whole viewport. Seats are
+rotated so the viewer always sits at the bottom (counterclockwise play: next player on the right). Card sizes follow
+the viewport and are height-bound on landscape phones. Portrait shows a dismissible rotate hint. Custom CSS classes
+live in `@layer components`, so Tailwind utilities (e.g. `fixed`) override them.
+
+**A-022 — Tutorial runs the engine locally** · 2026-12-07
+`/how-to-play` builds 5 scripted 52-card positions (`lib/tutorial.ts`) and runs them on `@seep/shared` in the
+browser. This is practice only; real games are always decided by the server. A unit test checks that each lesson's
+goal is reachable with a legal move. The replay viewer likewise rebuilds positions locally from the revealed seed and
+move log.
+
+**A-023 — E2E isolation** · 2026-12-07
+Playwright starts its own backend on :4100 (fast bots, short deal pause, Redis prefix `seep-e2e:`) and its own
+Next dev server on :3100 with `NEXT_DIST_DIR=.next-e2e`, so it can run while `pnpm dev` is up.

@@ -34,6 +34,64 @@ body {
   color: var(--foreground);
 }
 
-.felt {
-  background: radial-gradient(ellipse at center, #0f5132 0%, #0b3d2e 70%, #06261c 100%);
+@layer components {
+  .felt {
+    background: radial-gradient(ellipse at center, #0f5132 0%, #0b3d2e 70%, #06261c 100%);
+  }
+
+  /* Subtle felt grain (SVG noise, generated inline). */
+  .felt-noise {
+    position: relative;
+    isolation: isolate;
+  }
+  .felt-noise::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.12;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+  }
+
+  .gold-text {
+    background: linear-gradient(180deg, #f5d67b 0%, #d4af37 55%, #9c7a1c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .panel {
+    border: 1px solid rgb(212 175 55 / 0.25);
+    background: linear-gradient(180deg, rgb(20 28 25 / 0.92), rgb(10 14 12 / 0.92));
+    border-radius: 0.75rem;
+  }
+}
+
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-4px);
+  }
+  40%,
+  60% {
+    transform: translateX(4px);
+  }
+}
+.shake {
+  animation: shake 0.45s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shake {
+    animation: none;
+  }
 }

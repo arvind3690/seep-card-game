@@ -121,3 +121,39 @@ PHASE 1: DONE
 - Chat history is not stored; messages are broadcast live only.
 
 PHASE 2: DONE
+
+## PHASE 3 — Player web app
+
+**Built**
+
+- Foundations: API client with automatic session refresh, session/game/settings stores, move helpers (descriptions,
+  targets, friendly errors), synthesized Web Audio sounds, haptics on your turn and on a seep.
+- Original SVG cards: 52 faces (pips, framed face-card emblems), 3 backs, four-colour deck option.
+- Pages: landing (card fan hero), auth (guest / sign in / register, guest upgrade), lobby (mode cards, rule options,
+  private/public, join by code, live public rooms list, daily virtual chips), room lobby (code, copy link, share sheet,
+  seat map with team colours, take/swap seats, host: bots/kick/rules/start, ready), game table, profile (stats, edit
+  name/avatar, match history), replay viewer, leaderboard, how-to-play with a 5-lesson interactive tutorial.
+- Game table: oval felt with rail and spotlight; seats with avatar, name, card counts (+ reserve), team ring, turn-timer
+  ring, dealer button, bid marker, away/bot badges, emote bubbles; fanned and sortable hand; floor with house piles
+  (value badge, PAKKA seal, owner avatars); action bar with every legal option and target glow; bid chips; score panel
+  (lead bar or totals, captured counts, seeps); deal summary with scoring cards; match end with rematch; SEEP
+  celebration; chat and emotes; settings; leave confirmation; reconnecting overlay; take-back-my-seat banner;
+  keyboard play; reduced motion; landscape-first layout with a portrait hint.
+
+**Verified (2026-12-07)**
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared 105, frontend 17, backend 29) and `pnpm build` pass.
+- Playwright (`pnpm test:e2e`, 8 tests):
+  - 4 browsers create and join a FOUR room and play a deal to the end through the UI.
+  - 2 humans play TWO with reserve hands.
+  - 1 human + 2 bots play THREE.
+  - The out-of-turn error shows its friendly message.
+  - Plus landing, auth redirect, the tutorial, and the admin placeholder.
+- Screenshots reviewed at 1366×860 and on a landscape phone (844×390); layout problems fixed.
+
+**Known gaps / notes**
+
+- Bots are still the Phase 2 baseline (Phase 4).
+- Hand-built screenshots are not committed; README screenshots come in Phase 7.
+
+PHASE 3: DONE
