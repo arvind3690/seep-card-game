@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { closePlayers, newPlayer } from './helpers';
+
+test.afterEach(closePlayers);
 
 test('landing page renders', async ({ page }) => {
   await page.goto('/');
@@ -16,12 +19,17 @@ test('the interactive tutorial teaches a capture', async ({ page }) => {
   await page.goto('/how-to-play');
   await page.getByRole('button', { name: '7 of hearts' }).click();
   await page.getByRole('button', { name: /Capture 3♣ \+ 4♦/ }).click();
-  await expect(page.getByRole('status')).toContainText('Captured!');
+  await expect(page.getByRole('status').filter({ hasText: 'Captured!' })).toBeVisible();
   await page.getByRole('button', { name: 'Next lesson' }).click();
   await expect(page.getByRole('heading', { name: '2 · Build a house' })).toBeVisible();
 });
 
-test('admin placeholder renders', async ({ page }) => {
-  await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Admin' })).toBeVisible();
+test('players can edit their profile (PATCH works cross-origin)', async ({ browser }) => {
+  const page = await newPlayer(browser, 'Renamer');
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('Display name').fill('Renamed Ruby');
+  await page.getByRole('radio', { name: 'tiger' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Renamed Ruby' })).toBeVisible();
 });

@@ -14,6 +14,9 @@ import { MatchRecorder } from './modules/game/recorder';
 import { matchRoutes } from './modules/game/routes';
 import { healthRoutes } from './modules/health/routes';
 import { roomRoutes } from './modules/rooms/routes';
+import { adminRoutes } from './modules/admin/routes';
+import { reportRoutes } from './modules/reports/routes';
+import { statusRoutes } from './modules/settings/routes';
 import { SettingsService } from './modules/settings/service';
 import { userRoutes } from './modules/users/routes';
 import { attachGateway, createRealtimeServer, type RealtimeServer } from './realtime/gateway';
@@ -76,7 +79,12 @@ export async function buildApp(env: Env, options: BuildOptions = {}): Promise<Ap
     return reply.code(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong.' } });
   });
 
-  await fastify.register(cors, { origin: env.CORS_ORIGIN, credentials: true });
+  await fastify.register(cors, {
+    origin: env.CORS_ORIGIN,
+    credentials: true,
+    // The default only allows GET/HEAD/POST; PATCH /me and the admin API need the rest.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
   await fastify.register(cookie);
   await fastify.register(rateLimit, {
     global: true,
@@ -91,6 +99,8 @@ export async function buildApp(env: Env, options: BuildOptions = {}): Promise<Ap
   await fastify.register(authRoutes(ctx));
   await fastify.register(userRoutes(ctx));
   await fastify.register(matchRoutes(ctx));
+  await fastify.register(reportRoutes(ctx));
+  await fastify.register(statusRoutes(ctx));
 
   const { io, closeAdapter } = createRealtimeServer(fastify.server, ctx);
   const rooms = new RoomManager({
@@ -103,6 +113,7 @@ export async function buildApp(env: Env, options: BuildOptions = {}): Promise<Ap
   });
   attachGateway(io, ctx, rooms);
   await fastify.register(roomRoutes(ctx, rooms));
+  await fastify.register(adminRoutes(ctx, rooms, io));
 
   fastify.addHook('onReady', async () => {
     rooms.start();

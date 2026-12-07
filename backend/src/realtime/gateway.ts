@@ -33,7 +33,7 @@ import { isBanned } from '../modules/users/serialize';
 import { allowRate, claimAction } from './guards';
 import { ROOM_CHANNEL } from './room-model';
 import type { RoomManager } from './room-manager';
-import { RoomError, type GameSocket, type RealtimeServer } from './types';
+import { RoomError, USER_SOCKETS_CHANNEL, type GameSocket, type RealtimeServer } from './types';
 
 export type { RealtimeServer } from './types';
 
@@ -109,6 +109,7 @@ export function attachGateway(io: RealtimeServer, ctx: AppContext, rooms: RoomMa
 
   io.on('connection', (socket: GameSocket) => {
     const userId = socket.data.userId;
+    void socket.join(USER_SOCKETS_CHANNEL(userId));
     socket.emit('server:hello', { message: `Welcome to ${APP_NAME}`, userId });
 
     socket.on('client:ping', (ack) => {
@@ -186,7 +187,12 @@ export function attachGateway(io: RealtimeServer, ctx: AppContext, rooms: RoomMa
       };
     }
 
-    const actor = () => ({ userId, username: socket.data.username, avatar: socket.data.avatar });
+    const actor = () => ({
+      userId,
+      username: socket.data.username,
+      avatar: socket.data.avatar,
+      role: socket.data.role,
+    });
 
     socket.on(
       'room:join',

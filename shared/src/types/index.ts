@@ -334,3 +334,5 @@ export interface ServerToClientEvents {
   'presence:update': (payload: PresencePayload) => void;
   'match:ended': (payload: MatchEndedPayload) => void;
 }
+
+export * from './admin';

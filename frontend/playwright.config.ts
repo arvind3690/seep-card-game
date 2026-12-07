@@ -30,7 +30,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm --filter @seep/backend exec tsx src/server.ts',
+      // Seed first: creates the E2E admin account (idempotent).
+      command:
+        'pnpm --filter @seep/backend db:seed && pnpm --filter @seep/backend exec tsx src/server.ts',
       url: `${API}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
@@ -41,6 +43,8 @@ export default defineConfig({
         CORS_ORIGIN: WEB,
         PUBLIC_WEB_URL: WEB,
         REDIS_PREFIX: 'seep-e2e:',
+        ADMIN_EMAIL: 'e2e-admin@seep.test',
+        ADMIN_PASSWORD: 'e2e-admin-password',
         BOT_DELAY_MIN_MS: '100',
         BOT_DELAY_MAX_MS: '200',
         DEAL_PAUSE_MS: '1500',

@@ -46,4 +46,8 @@ export interface Actor {
   userId: string;
   username: string;
   avatar: string;
+  role?: UserRole;
 }
+
+/** Every socket of a user joins this channel (used to disconnect banned users). */
+export const USER_SOCKETS_CHANNEL = (userId: string): string => `u:${userId}`;

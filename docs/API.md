@@ -35,6 +35,45 @@ Zod schemas in `shared/src/schemas` (`api.ts`, `socket.ts`, `engine.ts`). Respon
 | GET    | `/leaderboard`     | —      | `?limit=20&offset=0`                                                 | `{ entries: LeaderboardEntry[] }`                                                                                               |
 | GET    | `/matches/:id`     | —      | —                                                                    | `MatchDetailResponse` — `seed` and `moves` only once the match is over, so `replay(config, playerIds, seed, moves)` rebuilds it |
 
+### Public status and reports
+
+| Method | Path       | Auth | Body                                                                                     | Response                                                   |
+| ------ | ---------- | ---- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| GET    | `/status`  | —    | —                                                                                        | `PublicStatus` (`maintenanceMode`, active `announcements`) |
+| POST   | `/reports` | yes  | `{ targetUserId, reason: CHAT_ABUSE \| CHEATING \| NAME \| OTHER, details?, roomCode? }` | 201 `{ id }` (10 per hour)                                 |
+
+### Admin (role ADMIN only)
+
+Every `/admin/*` route requires a signed-in user whose **database** role is `ADMIN` and who is not banned (401 when
+signed out, 403 otherwise). Every mutation writes an `AdminAuditLog` row. Lists return `Paged<T> = { items, total }`
+with `limit` (≤ 200) and `offset`.
+
+| Method | Path                         | Body / query                                                                                                                | Notes                                                                                                                                          |
+| ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/admin/dashboard`           | —                                                                                                                           | `AdminDashboard`: online users, active rooms, games today/7d/30d, per-day series, avg match length, seeps per deal, bot seat share, mode split |
+| GET    | `/admin/rooms`               | —                                                                                                                           | live rooms from Redis (`AdminRoomRow[]`)                                                                                                       |
+| POST   | `/admin/rooms/:code/close`   | —                                                                                                                           | force close; a running match becomes ABANDONED; clients get `room:closed { reason: 'ADMIN' }`                                                  |
+| GET    | `/admin/users`               | `?q&role&banned&guest&limit&offset`                                                                                         | search by name, email or id                                                                                                                    |
+| GET    | `/admin/users/:id`           | —                                                                                                                           | profile + chip ledger (50) + matches (30) + report count                                                                                       |
+| POST   | `/admin/users/:id/chips`     | `{ amount (≠ 0), reason }`                                                                                                  | virtual chips; never below 0; ledger reason `ADMIN_ADJUST`                                                                                     |
+| POST   | `/admin/users/:id/ban`       | `{ hours \| null (permanent), reason }`                                                                                     | revokes sessions and disconnects sockets; not yourself                                                                                         |
+| POST   | `/admin/users/:id/unban`     | `{ reason? }`                                                                                                               |                                                                                                                                                |
+| POST   | `/admin/users/:id/reset`     | `{ username?: true, avatar?: true }`                                                                                        | name → `Player-XXXX`, avatar → default                                                                                                         |
+| POST   | `/admin/users/:id/role`      | `{ role: USER \| ADMIN, reason }`                                                                                           | no self-demotion; guests cannot be admins                                                                                                      |
+| GET    | `/admin/matches`             | `?userId&roomCode&status&from&to&limit&offset`                                                                              | `AdminMatchRow`                                                                                                                                |
+| GET    | `/admin/matches/:id`         | —                                                                                                                           | `MatchDetailResponse` incl. seed and moves even while running (replay, JSON export)                                                            |
+| GET    | `/admin/reports`             | `?status=OPEN \| RESOLVED \| DISMISSED`                                                                                     |                                                                                                                                                |
+| POST   | `/admin/reports/:id/resolve` | `{ status: RESOLVED \| DISMISSED, resolution? }`                                                                            |                                                                                                                                                |
+| GET    | `/admin/settings`            | —                                                                                                                           | `AdminSettings`                                                                                                                                |
+| PUT    | `/admin/settings`            | partial `{ turnTimerSeconds, reconnectGraceSeconds, dailyChipAmount, maintenanceMode, defaultRules: { FOUR, THREE, TWO } }` | default rules apply to new rooms; maintenance makes `POST /rooms` return 503                                                                   |
+| GET    | `/admin/announcements`       | —                                                                                                                           |                                                                                                                                                |
+| POST   | `/admin/announcements`       | `{ message ≤ 280, active?, endsAt? }`                                                                                       | 201                                                                                                                                            |
+| PATCH  | `/admin/announcements/:id`   | `{ message?, active?, endsAt? }`                                                                                            |                                                                                                                                                |
+| DELETE | `/admin/announcements/:id`   | —                                                                                                                           | 204                                                                                                                                            |
+| GET    | `/admin/audit`               | `?action (prefix)&limit&offset`                                                                                             | `AuditEntry`                                                                                                                                   |
+
+Admins may also `room:join` any room with `spectate: true` (including private rooms) for a read-only view.
+
 ## Socket.IO
 
 Connect to the backend origin (path `/socket.io`). The handshake is authenticated with the `seep_at` cookie (or

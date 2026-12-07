@@ -2,3 +2,4 @@
 export * from './engine';
 export * from './api';
 export * from './socket';
+export * from './admin';

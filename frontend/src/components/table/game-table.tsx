@@ -5,6 +5,7 @@ import { LayoutGroup } from 'framer-motion';
 import { ArrowDownUp, Bot, Eye, LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReportButton } from '@/components/report-dialog';
 import { SettingsButton } from '@/components/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -85,7 +86,16 @@ function useRecentEmotes(): Record<string, string> {
   return out;
 }
 
-export function GameTable({ view, room }: { view: MatchView; room: RoomView }) {
+export function GameTable({
+  view,
+  room,
+  exitTo = '/lobby',
+}: {
+  view: MatchView;
+  room: RoomView;
+  /** Where "leave" goes (admins watching return to the admin panel). */
+  exitTo?: string;
+}) {
   const router = useRouter();
   const game = useGame();
   const settings = useSettings();
@@ -298,7 +308,7 @@ export function GameTable({ view, room }: { view: MatchView; room: RoomView }) {
   async function leave(): Promise<void> {
     await game.send('room:leave', {});
     game.disconnect();
-    router.push('/lobby');
+    router.push(exitTo);
   }
 
   return (
@@ -328,6 +338,7 @@ export function GameTable({ view, room }: { view: MatchView; room: RoomView }) {
             >
               <ArrowDownUp className="size-4" />
             </Button>
+            {game.myUserId && <ReportButton room={room} myUserId={game.myUserId} />}
             <SettingsButton />
             <Button
               variant="ghost"

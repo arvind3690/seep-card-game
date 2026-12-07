@@ -253,3 +253,35 @@ uses the medium policy.
 plays full matches on the engine across worker threads (one per core). Sides alternate every match. Hard uses a
 fixed iteration count in the benchmark so results are reproducible and 500 matches finish in minutes; the server
 uses the time budget, which allows more iterations.
+
+**A-028 — Admin authorization** · 2026-12-08
+`/admin` is protected twice. (1) The frontend's `src/proxy.ts` (Next 16's renamed middleware) reads the `seep_at`
+cookie and redirects anyone whose role claim is not ADMIN. It verifies the signature when `JWT_ACCESS_SECRET` is set
+and tolerates expiry for a week. (2) Every `/admin/*` API route runs `requireAdmin`, which loads the user from the
+database, so demotions and bans take effect at once. The proxy is only a UX gate; the API is the security
+boundary. When the 15-minute access cookie has expired, `/auth?next=…` silently refreshes the session and bounces
+straight back (not in register mode, which guests use on purpose to upgrade).
+
+**A-029 — Admin code isolation** · 2026-12-08
+Admin pages live under `src/app/admin` and only import `lib/admin-api.ts` and `components/admin/*`. Player code
+never imports them. Checked on a production build: the chunks loaded by `/`, `/lobby`, `/auth`, `/how-to-play`,
+`/leaderboard` and `/profile` contain no admin routes or strings, while the admin pages' chunks do. Admin pages may
+reuse player components (game table, replay viewer); the reverse is not allowed.
+
+**A-030 — Settings storage** · 2026-12-08
+Admin-editable settings are `AppSetting` rows, read through `SettingsService` with a 5-second cache. `current()` is
+synchronous for timers, and the room sweeper refreshes it. Per-mode `defaultRules` store only overrides of the
+engine defaults and are merged before the room creator's choices. Reconnect grace is read live. The turn timer and
+daily chips apply to rooms and claims made after a change.
+
+**A-031 — Bans and reports** · 2026-12-08
+A ban sets `bannedUntil` (permanent = year 9999), revokes all refresh sessions and disconnects every socket of the
+user (sockets join `u:<userId>`). Login, refresh, socket handshakes and admin access refuse banned users. An access
+token issued before the ban keeps working for ordinary REST reads until it expires (15 minutes at most); after that
+the user is locked out. Players file reports from the table or room lobby (`POST /reports`, rate-limited); admins
+resolve or dismiss them with a note.
+
+**A-032 — CORS methods** · 2026-12-08
+`@fastify/cors` allows only GET/HEAD/POST by default. That silently broke browser `PATCH /me` and every admin
+`PUT/PATCH/DELETE`; a failed preflight shows up as "cannot reach the server". All methods the apps use are now
+allowed. A backend test covers the preflight and an E2E test covers editing a profile.

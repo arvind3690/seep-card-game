@@ -104,7 +104,10 @@ export class RoomManager {
   }
 
   private get graceMs(): number {
-    return Math.round(this.ctx.env.RECONNECT_GRACE_SECONDS * 1000 * this.ctx.env.TIMER_SCALE);
+    // Admin-editable (cached settings snapshot, refreshed by the sweeper).
+    return Math.round(
+      this.ctx.settings.current().reconnectGraceSeconds * 1000 * this.ctx.env.TIMER_SCALE,
+    );
   }
 
   private get idleMs(): number {
@@ -205,6 +208,7 @@ export class RoomManager {
   private async sweep(): Promise<void> {
     if (this.closed) return;
     try {
+      await this.ctx.settings.get();
       const rooms = await this.store.all();
       for (const room of rooms) {
         const at = this.nextDeadline(room);
@@ -344,8 +348,9 @@ export class RoomManager {
         if (Object.keys(room.members).length >= MAX_MEMBERS)
           throw new RoomError('ROOM_FULL', 'Room is full.');
         const free = room.seats.findIndex((s) => s.kind === 'EMPTY');
-        const canSit =
-          room.status === 'LOBBY' && free !== -1 && !(spectate && room.visibility === 'PUBLIC');
+        // Admins may watch any room (read-only), including private ones.
+        const mayWatch = room.visibility === 'PUBLIC' || actor.role === 'ADMIN';
+        const canSit = room.status === 'LOBBY' && free !== -1 && !(spectate && mayWatch);
         if (canSit) {
           room.seats[free] = {
             ...emptySeat(),
@@ -356,7 +361,7 @@ export class RoomManager {
             avatar: actor.avatar,
           };
           seat = free;
-        } else if (room.visibility === 'PRIVATE') {
+        } else if (!mayWatch) {
           throw room.status === 'LOBBY'
             ? new RoomError('ROOM_FULL', 'All seats are taken.')
             : new RoomError('GAME_IN_PROGRESS', 'This private room is already playing.');
@@ -511,6 +516,11 @@ export class RoomManager {
       ]);
     }
     out.deleted = true;
+  }
+
+  /** Admin force-close: abandons a running match and removes the room. */
+  async adminClose(code: string): Promise<void> {
+    await this.mutate(code, (room, out) => this.closeRoom(room, out, 'ADMIN'));
   }
 
   // -------------------------------------------------------------------------------------------------------------

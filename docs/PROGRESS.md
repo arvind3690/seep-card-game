@@ -197,3 +197,64 @@ PHASE 3: DONE
 - Easy is weak on purpose (random play); it loses almost every match to medium.
 
 PHASE 4: DONE
+
+## PHASE 5 — Admin panel
+
+**Built**
+
+- Backend `modules/admin`:
+  - `requireAdmin` (role checked in the database on every request) and an audit helper
+  - dashboard aggregates (SQL over the last 30 days, plus live sockets and rooms)
+  - live rooms and force-close
+  - users: search/filter, detail, chip adjustment with a reason, ban/unban with duration (revokes sessions and
+    disconnects sockets), reset name/avatar, promote/demote
+  - match search and full detail (seed and moves, also for running matches)
+  - reports review, settings (per-mode default rules, turn timer, reconnect grace, daily chips, maintenance)
+  - announcements CRUD, audit log
+- Public `GET /status` (maintenance flag and announcements) and player `POST /reports`. Admins may spectate private
+  rooms.
+- `SettingsService` with a cache; settings applied to room creation, reconnect grace, daily chips and maintenance.
+- Frontend `/admin` (TanStack Table v9, Recharts):
+  - `src/proxy.ts` gate and `AdminShell` sidebar with a client role check
+  - dashboard (stat cards, line/pie/bar charts), live rooms (read-only watch on the real table, force close)
+  - users list and detail (all actions through reason dialogs), match search, match detail (replay viewer + JSON
+    export)
+  - reports workflow, game settings form, announcements, audit log
+- Player side: lobby status banner (maintenance and announcements, dismissible), "Report a player" in the game table
+  and room lobby, and the auth page bounces back when the session is still valid. The replay viewer is now a shared
+  component.
+
+**Verified (2026-12-08)**
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared 105, frontend 17, backend 53) and `pnpm build` pass.
+- Backend admin tests:
+  - all 21 admin routes return 401 when signed out and 403 for regular users
+  - dashboard
+  - chips (with ledger and audit entries)
+  - ban (socket disconnected, new handshake refused) and unban
+  - reset, and the role guards
+  - settings: default rules applied to new rooms, maintenance blocks rooms, the status endpoint
+  - announcements, reports flow
+  - live rooms, an admin watching a private room, force-close (match marked abandoned, audit entry)
+  - running-match details revealed to admins only
+  - CORS preflight
+- Playwright (`pnpm test:e2e`, 11 tests), including:
+  - a non-admin is redirected away from `/admin`
+  - admin sign-in → dashboard → user → chip adjustment → audit log
+  - maintenance mode and an announcement reach a player's lobby, and room creation is blocked
+  - a player edits their profile
+- Production build check: no admin code in the chunks loaded by player pages.
+
+**Bugs found and fixed**
+
+- CORS allowed only GET/HEAD/POST, which broke `PATCH /me` and the admin's PUT/PATCH/DELETE from the browser
+  (A-032).
+
+**Known gaps / notes**
+
+- Access tokens issued before a ban keep working for REST reads for up to 15 minutes (A-031).
+- Dashboard numbers come from the matches table (no separate analytics store).
+- pnpm 12 lists `@tanstack/react-table` as "awaiting approval" for its optional `skills` content (`pnpm approve`).
+  The library itself works without it.
+
+PHASE 5: DONE

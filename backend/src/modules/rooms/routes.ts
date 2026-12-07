@@ -29,7 +29,9 @@ export function roomRoutes(ctx: AppContext, rooms: RoomManager): FastifyPluginAs
         if (await ctx.settings.maintenanceMode()) {
           throw new AppError('MAINTENANCE', 'New rooms are paused for maintenance.', 503);
         }
-        const rules = createMatchConfig(body.mode, body.rules).rules;
+        // Admin-set defaults for this mode, then the creator's choices.
+        const defaults = await ctx.settings.defaultRules(body.mode);
+        const rules = createMatchConfig(body.mode, { ...defaults, ...body.rules }).rules;
         if (rules.variant !== 'HUNDRED') {
           throw new AppError('VARIANT_NOT_SUPPORTED', 'The THIRTY variant is not available yet.');
         }

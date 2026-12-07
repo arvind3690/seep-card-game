@@ -5,6 +5,7 @@ import type {
   LeaderboardEntry,
   MatchDetailResponse,
   MeResponse,
+  PublicStatus,
   RoomListItem,
   RoomView,
   RoomVisibility,
@@ -101,4 +102,7 @@ export const api = {
   leaderboard: (limit = 50) =>
     request<{ entries: LeaderboardEntry[] }>('GET', `/leaderboard?limit=${limit}`),
   match: (id: string) => request<MatchDetailResponse>('GET', `/matches/${encodeURIComponent(id)}`),
+  status: () => request<PublicStatus>('GET', '/status'),
+  report: (body: { targetUserId: string; reason: string; details: string; roomCode?: string }) =>
+    request<{ id: string }>('POST', '/reports', body),
 };

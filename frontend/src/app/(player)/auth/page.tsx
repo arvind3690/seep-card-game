@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { ApiError } from '@/lib/api';
@@ -41,6 +41,15 @@ function AuthForm() {
   const next = params.get('next');
   const target = next?.startsWith('/') && !next.startsWith('//') ? next : '/lobby';
   const upgrading = session.me?.isGuest === true && mode === 'register';
+
+  // Already signed in (or the refresh cookie is still valid): go straight back to where they came from.
+  const { status, load } = session;
+  useEffect(() => {
+    // Not for "register": a signed-in guest comes here on purpose to upgrade their account.
+    if (!next || initial === 'register') return;
+    if (status === 'unknown') void load().catch(() => undefined);
+    else if (status === 'signed-in') router.replace(target);
+  }, [next, initial, status, load, router, target]);
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();

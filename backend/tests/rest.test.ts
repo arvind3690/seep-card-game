@@ -20,6 +20,22 @@ describe('REST API', () => {
     await server.close();
   });
 
+  it('allows browser preflights for every method the web app uses', async () => {
+    for (const method of ['PATCH', 'PUT', 'DELETE']) {
+      const res = await fetch(`${server.baseUrl}/me`, {
+        method: 'OPTIONS',
+        headers: {
+          origin: 'http://localhost:3000',
+          'access-control-request-method': method,
+          'access-control-request-headers': 'content-type',
+        },
+      });
+      expect(res.status).toBeLessThan(300);
+      expect(res.headers.get('access-control-allow-methods')).toContain(method);
+      expect(res.headers.get('access-control-allow-credentials')).toBe('true');
+    }
+  });
+
   it('GET /health returns ok', async () => {
     const res = await api<{ status: string; service: string }>(server, 'GET', '/health');
     expect(res.status).toBe(200);
@@ -172,11 +188,7 @@ describe('REST API', () => {
 
   it('blocks new rooms in maintenance mode', async () => {
     const g = await guest(server, 'Maint');
-    await server.app.ctx.prisma.appSetting.upsert({
-      where: { key: 'maintenanceMode' },
-      update: { value: true },
-      create: { key: 'maintenanceMode', value: true },
-    });
+    await server.app.ctx.settings.update({ maintenanceMode: true });
     try {
       const res = await api<{ error: { code: string } }>(server, 'POST', '/rooms', {
         cookie: g.cookie,
@@ -185,10 +197,7 @@ describe('REST API', () => {
       expect(res.status).toBe(503);
       expect(res.body.error.code).toBe('MAINTENANCE');
     } finally {
-      await server.app.ctx.prisma.appSetting.update({
-        where: { key: 'maintenanceMode' },
-        data: { value: false },
-      });
+      await server.app.ctx.settings.update({ maintenanceMode: false });
     }
   });
 

@@ -18,6 +18,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { ReportButton } from '@/components/report-dialog';
 import { cn } from '@/lib/utils';
 import { act, useGame } from '@/stores/game-store';
 import { sideColor } from './seat-layout';
@@ -343,6 +344,7 @@ export function RoomLobby({ room, myUserId }: { room: RoomView; myUserId: string
           <Button variant="outline" size="sm" onClick={() => void share()} className="sm:hidden">
             <Share2 className="size-4" /> Share
           </Button>
+          <ReportButton room={room} myUserId={myUserId} />
         </div>
         <div className="ml-auto text-right text-xs text-foreground/60">
           <p>
