@@ -1,4 +1,4 @@
-// Seep database schema. Phase 0 holds only app settings; the full model arrives in Phase 2.
+// Seep database schema (Phase 2). Live room/game state lives in Redis; Postgres keeps durable records.
 
 generator client {
   provider     = "prisma-client"
@@ -10,8 +10,262 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
+enum RoomVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum RoomStatus {
+  LOBBY
+  PLAYING
+  FINISHED
+  CLOSED
+}
+
+enum TableMode {
+  FOUR
+  THREE
+  TWO
+}
+
+enum MatchStatus {
+  IN_PROGRESS
+  FINISHED
+  ABANDONED
+}
+
+enum MoveSource {
+  PLAYER
+  TIMEOUT
+  BOT
+}
+
+enum ChipReason {
+  SIGNUP_BONUS
+  DAILY_CLAIM
+  ADMIN_ADJUST
+  MATCH_REWARD
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id                String    @id @default(cuid())
+  /// Display name; not unique.
+  username          String
+  email             String?   @unique
+  passwordHash      String?
+  isGuest           Boolean   @default(true)
+  role              Role      @default(USER)
+  avatar            String    @default("default")
+  /// Virtual chips only — no real money, no purchasing.
+  chips             Int       @default(0)
+  gamesPlayed       Int       @default(0)
+  gamesWon          Int       @default(0)
+  seeps             Int       @default(0)
+  bestDeal          Int       @default(0)
+  lastDailyClaimAt  DateTime?
+  bannedUntil       DateTime?
+  banReason         String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  sessions          Session[]
+  hostedRooms       Room[]             @relation("RoomHost")
+  matchPlayers      MatchPlayer[]
+  chipTransactions  ChipTransaction[]  @relation("ChipUser")
+  chipAdjustments   ChipTransaction[]  @relation("ChipActor")
+  reportsFiled      Report[]           @relation("ReportReporter")
+  reportsAgainst    Report[]           @relation("ReportTarget")
+  reportsResolved   Report[]           @relation("ReportResolver")
+  auditLogs         AdminAuditLog[]
+  announcements     Announcement[]
+
+  @@index([gamesWon])
+}
+
+/// Refresh-token session. Only a SHA-256 hash of the token is stored; tokens rotate on every refresh.
+model Session {
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique
+  /// Rotation chain: a reused (already rotated) token revokes the whole family.
+  family      String
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  userAgent   String?
+  ip          String?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+}
+
+model Room {
+  id          String         @id @default(cuid())
+  code        String         @unique
+  hostId      String
+  mode        TableMode
+  /// { rules: RuleConfig, turnTimerSeconds }
+  config      Json
+  visibility  RoomVisibility @default(PRIVATE)
+  status      RoomStatus     @default(LOBBY)
+  createdAt   DateTime       @default(now())
+  closedAt    DateTime?
+
+  host        User           @relation("RoomHost", fields: [hostId], references: [id])
+  matches     Match[]
+
+  @@index([status])
+}
+
+model Match {
+  id          String        @id @default(cuid())
+  roomId      String
+  seed        String
+  /// MatchConfig { mode, rules }
+  config      Json
+  /// Engine player ids by seat.
+  playerIds   Json
+  status      MatchStatus   @default(IN_PROGRESS)
+  /// MatchResult once finished.
+  result      Json?
+  startedAt   DateTime      @default(now())
+  endedAt     DateTime?
+
+  room        Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  players     MatchPlayer[]
+  deals       Deal[]
+
+  @@index([roomId])
+  @@index([startedAt])
+}
+
+model MatchPlayer {
+  id          String   @id @default(cuid())
+  matchId     String
+  userId      String?
+  playerId    String
+  seat        Int
+  side        Int
+  username    String
+  isBot       Boolean  @default(false)
+  won         Boolean?
+
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([matchId, seat])
+  @@index([userId])
+}
+
+model Deal {
+  id          String    @id @default(cuid())
+  matchId     String
+  index       Int
+  /// DealResult once the deal is scored.
+  scores      Json?
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+
+  match       Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  moves       MoveLog[]
+
+  @@unique([matchId, index])
+}
+
+model MoveLog {
+  id          String     @id @default(cuid())
+  dealId      String
+  seq         Int
+  playerId    String
+  move        Json
+  /// Unredacted engine events (server-only).
+  events      Json
+  source      MoveSource @default(PLAYER)
+  at          DateTime   @default(now())
+
+  deal        Deal       @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@unique([dealId, seq])
+}
+
+/// Virtual chip ledger. `amount` may be negative (admin adjustments).
+model ChipTransaction {
+  id           String     @id @default(cuid())
+  userId       String
+  amount       Int
+  balanceAfter Int
+  reason       ChipReason
+  note         String?
+  actorId      String?
+  createdAt    DateTime   @default(now())
+
+  user         User       @relation("ChipUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor        User?      @relation("ChipActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model Report {
+  id            String       @id @default(cuid())
+  reporterId    String
+  targetUserId  String
+  roomCode      String?
+  reason        String
+  details       String       @default("")
+  status        ReportStatus @default(OPEN)
+  resolution    String?
+  resolvedById  String?
+  resolvedAt    DateTime?
+  createdAt     DateTime     @default(now())
+
+  reporter      User         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  target        User         @relation("ReportTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  resolvedBy    User?        @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminId     String
+  action      String
+  targetType  String
+  targetId    String?
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  admin       User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
 model AppSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  message     String
+  active      Boolean   @default(true)
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
 }

@@ -141,3 +141,38 @@ conservation after every move.
 Engine tests live in `shared/tests/engine`. Coverage (`pnpm --filter @seep/shared test:coverage`) is measured on
 `src/engine` with a 95% line threshold. The property suite runs about 1,800 random deals per run (300 per mode per
 absorb setting). Set `SEEP_PROPERTY_RUNS` to change that.
+
+**A-011 — Live room state in Redis, one lock per room** · 2026-12-07
+Each room is one JSON record in Redis (`RoomRecord`, including the hidden `MatchState`). Every change runs through
+`RoomManager.mutate`: in-process queue + Redis `SET NX` lock → load → change → save → flush an `Outbox` of emits.
+Emits are flushed only after the save, so clients never see state that was rolled back. Socket.IO uses the Redis
+adapter. Per-viewer data goes to per-user channels `ru:<code>:<userId>`, spectator data to `rs:<code>`, public data
+to `r:<code>`.
+
+**A-012 — Timers** · 2026-12-07
+Turn deadlines, bot moves, deal pauses, reconnect grace, swap-request expiry and idle cleanup are stored as
+timestamps in the room record. Each server arms one `setTimeout` per room for the earliest deadline, and a sweeper
+(`SWEEP_INTERVAL_MS`) re-arms every room, so a replica can take over rooms after a restart. `TIMER_SCALE` scales
+turn timer, grace and idle time (tests use 0.02).
+
+**A-013 — Bot takeover and coming back** · 2026-12-07
+A human seat is played by a bot (`botControlled`) after 2 turn timeouts in a row, when the reconnect grace (90 s)
+runs out mid-match, or when the player leaves mid-match. The player takes the seat back by rejoining the room,
+sending `game:resume` (new event, not in the original Phase 2 list), or playing a move. In the lobby, an expired
+grace or a leave frees the seat. The timeout auto-move is `safeMove`: the highest legal bid, else the capture that
+takes the most cards, else throwing the lowest-point card.
+
+**A-014 — Join, start and rematch rules** · 2026-12-07
+`room:join` seats a newcomer in the first free seat while in the lobby. Otherwise the newcomer watches if the room is
+public, or is refused (`ROOM_FULL` / `GAME_IN_PROGRESS`) if it is private. `game:start` needs every seat filled
+(humans or bots) and every human other than the host ready. Host leaves → host passes to a connected seated
+player. Rematch starts when every seated human has voted. Seats of humans who left are freed first, and if any seat
+is then empty the room goes back to the lobby.
+
+**A-015 — Spectators** · 2026-12-07
+Spectators get `redactFor(state, SPECTATOR)`: no hand, no legal moves, only public floor information.
+
+**A-016 — Test database** · 2026-12-07
+Backend tests need Postgres and Redis (`docker compose up -d`). They use the `seep_test` database (created and
+migrated by `tests/support/global-setup.ts`, override with `TEST_DATABASE_URL`) and a random Redis key prefix per
+test server. A server-side emit observer feeds the hidden-information leak checker (`tests/support/leaks.ts`).

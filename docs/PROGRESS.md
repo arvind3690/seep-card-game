@@ -81,3 +81,43 @@ PHASE 0: DONE
 - `docs/API.md` (REST and socket contracts) is unchanged. Phase 1 adds no endpoints.
 
 PHASE 1: DONE
+
+## PHASE 2 — Backend
+
+**Built**
+
+- Prisma schema + migration `phase2_backend`: User, Session (refresh tokens with rotation families), Room, Match,
+  MatchPlayer, Deal, MoveLog (move + events + source PLAYER/TIMEOUT/BOT), ChipTransaction, Report, AdminAuditLog,
+  AppSetting, Announcement.
+- REST (Fastify, Zod-validated): auth (guest, register/upgrade guest, login, refresh with rotation and reuse
+  detection, logout), `/me`, daily virtual chips, rooms (create, public list, get), user stats, leaderboard,
+  `/matches/:id` (replay data once the match is over), `/health`. Redis-backed rate limits.
+- Realtime (`backend/src/realtime`): Socket.IO + Redis adapter, JWT cookie auth on the handshake, every intent
+  Zod-validated, rate-limited and idempotent by `actionId`. `RoomManager` (Redis room store + per-room lock + outbox)
+  covers join/rejoin, seats, swaps, ready, bots, kick, config, start, bid/move, resume, rematch, chat/emotes,
+  spectators, reconnect grace, idle cleanup. `game-runner` drives the engine, persists every move, and emits
+  per-viewer redacted views/events, turn timers and `match:ended`.
+- Turn timer with `safeMove` auto-play, bot takeover after 2 timeouts, reconnect grace (90 s), idle room cleanup (5 min).
+- Bots: a Phase 2 baseline policy for all levels (random legal move, prefers captures). Real easy/medium/hard come
+  in Phase 4.
+- Seed: settings, admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, 4 demo users (password `demo-password`).
+- Decisions A-011…A-016. `docs/API.md` documents every endpoint and event.
+
+**Verified (2026-12-07)**
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (shared 105, frontend 2, backend 29) and `pnpm build` pass.
+- Backend integration tests against Postgres + Redis: full matches over sockets in FOUR (4 humans), THREE (1 human
+  + 2 bots) and TWO (2 humans, with reserve hands). The persisted log replays to the same result. A leak checker
+  inspects every emitted payload. Also covered: lobby rules, swaps, kick, spectators, idempotency, validation, chat,
+  turn timeout → bot takeover → resume, refresh/reconnect within grace, takeover after grace, lobby seat release,
+  idle cleanup. The backend suite was run 6+ times in a row without flakes.
+- The built server (`node dist/server.js`) served `/health`, guest sign-in and room creation against the dev DB.
+
+**Known gaps / notes**
+
+- Reports and announcements tables exist; their endpoints come with the admin panel (Phase 5).
+- An access token is checked only at the socket handshake. A long-lived socket keeps working after the 15-minute
+  access token expires. Bans take effect on the next connection.
+- Chat history is not stored; messages are broadcast live only.
+
+PHASE 2: DONE
