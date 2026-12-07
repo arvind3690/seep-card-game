@@ -1,0 +1,9 @@
+packages:
+  - frontend
+  - backend
+  - shared
+
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true

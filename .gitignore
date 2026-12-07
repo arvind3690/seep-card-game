@@ -1,1 +1,37 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# generated
+**/src/generated/
+
+# test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# env files (keep the examples)
+.env
+.env.*
+!.env.example
+
+# logs
 logs/
+logs-runner.out
+*.log
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

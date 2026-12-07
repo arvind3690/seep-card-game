@@ -1,0 +1,14 @@
+node_modules
+pnpm-lock.yaml
+.next
+dist
+coverage
+playwright-report
+test-results
+logs
+**/generated
+**/prisma/migrations
+docs/RULES.md
+docs/PHASES.md
+docs/PROGRESS.md
+CLAUDE.md

@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-felt: #0f5132;
+  --color-felt-dark: #0b3d2e;
+  --color-gold: #d4af37;
+  --color-gold-light: #f5d67b;
+  --color-ivory: #fffff0;
+  --color-suit-red: #c1121f;
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-cinzel);
+}
+
+:root {
+  --background: #0a0a0a;
+  --foreground: #f5f1e3;
+  --primary: #d4af37;
+  --primary-foreground: #0a0a0a;
+  --accent: #0f5132;
+  --accent-foreground: #f5d67b;
+  --ring: #f5d67b;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.felt {
+  background: radial-gradient(ellipse at center, #0f5132 0%, #0b3d2e 70%, #06261c 100%);
+}
