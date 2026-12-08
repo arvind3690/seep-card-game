@@ -36,12 +36,12 @@ export async function issueSession(
   });
   reply.setCookie(REFRESH_COOKIE, refresh, {
     ...base,
-    path: '/auth',
+    path: `${ctx.env.COOKIE_PATH_PREFIX}/auth`,
     maxAge: Math.floor(ctx.tokens.refreshTtlMs / 1000),
   });
 }
 
-export function clearAuthCookies(reply: FastifyReply): void {
+export function clearAuthCookies(ctx: AppContext, reply: FastifyReply): void {
   reply.clearCookie(ACCESS_COOKIE, { path: '/' });
-  reply.clearCookie(REFRESH_COOKIE, { path: '/auth' });
+  reply.clearCookie(REFRESH_COOKIE, { path: `${ctx.env.COOKIE_PATH_PREFIX}/auth` });
 }

@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/server.ts'],
+  // The seed script is bundled too, so production images can seed without tsx.
+  entry: { server: 'src/server.ts', seed: 'prisma/seed.ts' },
   format: ['esm'],
   target: 'node24',
   platform: 'node',

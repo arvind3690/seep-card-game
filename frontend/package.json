@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:e2e:deployed": "playwright test -c playwright.deployed.config.ts"
   },
   "dependencies": {
     "@seep/shared": "workspace:*",

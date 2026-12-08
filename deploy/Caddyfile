@@ -1,0 +1,32 @@
+# Seep reverse proxy: one origin, automatic HTTPS (Let's Encrypt) when SITE_ADDRESS is a real domain.
+#   /api/*       → backend replicas (prefix stripped)
+#   /socket.io/* → backend replicas (WebSocket; sticky cookie keeps long-polling fallbacks on one replica)
+#   everything else → Next.js web app
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy backend-1:4000 backend-2:4000 {
+			lb_policy cookie seep_lb
+			health_uri /health/ready
+			health_interval 10s
+		}
+	}
+
+	handle /socket.io/* {
+		reverse_proxy backend-1:4000 backend-2:4000 {
+			lb_policy cookie seep_lb
+			health_uri /health/ready
+			health_interval 10s
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

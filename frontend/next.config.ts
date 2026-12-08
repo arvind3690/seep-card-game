@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 /** Security headers for every page. (A nonce-based CSP for scripts is out of scope; framing is blocked here.) */
@@ -15,6 +16,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Docker: a self-contained server bundle. Tracing starts at the repo root so @seep/shared is included.
+  output: 'standalone',
+  outputFileTracingRoot: path.join(import.meta.dirname, '..'),
   // E2E runs a second dev server next to the normal one; each needs its own build dir.
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   // @seep/shared ships TypeScript source.

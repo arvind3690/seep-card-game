@@ -1,22 +1,52 @@
 name: seep
 
-# Postgres + Redis for local development: start them with a plain `docker compose up -d`.
-# Production-only services (Phase 7) will be added behind `profiles: [prod]`.
+# Development: `docker compose up -d` starts Postgres + Redis (bound to localhost only).
+# Production:  `docker compose --profile prod up -d --build` adds 2 backend replicas, the web app and Caddy (HTTPS).
+#              Configure it with a root `.env` file — see `.env.prod.example` and docs/DEPLOY.md.
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+    secrets: [extra_ca]
+  image: seep-backend:${SEEP_VERSION:-latest}
+  restart: unless-stopped
+  profiles: [prod]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+  environment:
+    NODE_ENV: production
+    PORT: '4000'
+    DATABASE_URL: postgresql://${POSTGRES_USER:-seep}:${POSTGRES_PASSWORD:-seep}@postgres:5432/${POSTGRES_DB:-seep}?schema=public
+    REDIS_URL: redis://redis:6379
+    CORS_ORIGIN: ${PUBLIC_URL:-https://localhost}
+    PUBLIC_WEB_URL: ${PUBLIC_URL:-https://localhost}
+    COOKIE_PATH_PREFIX: /api
+    COOKIE_SECURE: 'true'
+    JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+    JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    SENTRY_DSN: ${SENTRY_DSN:-}
+    RELEASE: ${SEEP_VERSION:-}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
 
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: seep
-      POSTGRES_PASSWORD: seep
-      POSTGRES_DB: seep
+      POSTGRES_USER: ${POSTGRES_USER:-seep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-seep}
+      POSTGRES_DB: ${POSTGRES_DB:-seep}
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U seep -d seep']
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-seep} -d ${POSTGRES_DB:-seep}']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -24,8 +54,9 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -34,6 +65,66 @@ services:
       timeout: 5s
       retries: 10
 
+  # Applies pending Prisma migrations on every `up`, then exits; the backends wait for it.
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: migrate
+      secrets: [extra_ca]
+    image: seep-migrate:${SEEP_VERSION:-latest}
+    profiles: [prod]
+    restart: 'no'
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-seep}:${POSTGRES_PASSWORD:-seep}@postgres:5432/${POSTGRES_DB:-seep}?schema=public
+
+  # Two replicas share rooms through Redis (room store + Socket.IO adapter); Caddy balances between them.
+  backend-1: *backend
+  backend-2: *backend
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      secrets: [extra_ca]
+      args:
+        NEXT_PUBLIC_API_URL: /api
+        NEXT_PUBLIC_SOCKET_URL: ''
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_RELEASE: ${SEEP_VERSION:-}
+    image: seep-frontend:${SEEP_VERSION:-latest}
+    restart: unless-stopped
+    profiles: [prod]
+    environment:
+      # Lets the /admin gate verify token signatures (the backend still enforces ADMIN on every call).
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    profiles: [prod]
+    depends_on: [frontend, backend-1, backend-2]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   postgres-data:
   redis-data:
+  caddy-data:
+  caddy-config:
+
+# Optional extra root CA for image builds behind TLS-inspecting proxies/antivirus (EXTRA_CA_FILE=/path/ca.pem).
+# The default file is empty, which the Dockerfiles ignore. Never part of the runtime images.
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA_FILE:-./deploy/no-extra-ca.pem}

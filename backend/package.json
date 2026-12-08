@@ -17,7 +17,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "bench:bots": "tsx scripts/bench-bots.ts"
+    "bench:bots": "tsx scripts/bench-bots.ts",
+    "start:prod": "prisma migrate deploy && node dist/server.js",
+    "seed:prod": "node dist/seed.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

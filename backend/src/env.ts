@@ -8,6 +8,14 @@ const envSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().min(0).default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  /**
+   * Path prefix under which a reverse proxy serves this API (e.g. "/api" when Caddy maps /api/* → backend with the
+   * prefix stripped). Used for the refresh cookie path so the browser sends it to /api/auth/*.
+   */
+  COOKIE_PATH_PREFIX: z
+    .string()
+    .regex(/^(\/[A-Za-z0-9._-]+)*$/, 'Use "" or a path like /api')
+    .default(''),
   /** Base URL of the player web app, used to build room share links. */
   PUBLIC_WEB_URL: z.string().default('http://localhost:3000'),
   DATABASE_URL: z.string().default('postgresql://seep:seep@localhost:5432/seep?schema=public'),
@@ -62,8 +70,21 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+const DEV_SECRETS = new Set(['dev-access-secret-change-me', 'dev-refresh-secret-change-me']);
+
 export function loadEnv(
   source: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
 ): Env {
-  return envSchema.parse(source);
+  const env = envSchema.parse(source);
+  // Production must never run with the development defaults (or one secret reused for both token types).
+  if (env.NODE_ENV === 'production') {
+    const secrets = [env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET];
+    const weak = secrets.some((s) => DEV_SECRETS.has(s) || s.length < 32);
+    if (weak || env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
+      throw new Error(
+        'Set JWT_ACCESS_SECRET and JWT_REFRESH_SECRET to two different random strings of 32+ characters in production.',
+      );
+    }
+  }
+  return env;
 }

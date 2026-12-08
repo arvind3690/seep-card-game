@@ -43,7 +43,8 @@ export function seededRandom(seed: string): () => number {
 }
 
 export async function startServer(overrides: Record<string, string> = {}): Promise<TestServer> {
-  const prefix = `seeptest:${randomId()}:`;
+  // Servers started with the same REDIS_PREFIX share rooms, like replicas behind a load balancer.
+  const prefix = overrides.REDIS_PREFIX ?? `seeptest:${randomId()}:`;
   const env = loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: TEST_DATABASE_URL,

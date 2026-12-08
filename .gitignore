@@ -23,6 +23,7 @@ blob-report/
 # env files (keep the examples)
 .env
 .env.*
+!.env.prod.example
 !.env.example
 
 # logs

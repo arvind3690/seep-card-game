@@ -110,7 +110,7 @@ export async function buildApp(env: Env, options: BuildOptions = {}): Promise<Ap
     skipOnError: true,
   });
   await fastify.register(authPlugin, { ctx });
-  await fastify.register(healthRoutes);
+  await fastify.register(healthRoutes(ctx));
   await fastify.register(authRoutes(ctx));
   await fastify.register(userRoutes(ctx));
   await fastify.register(matchRoutes(ctx));

@@ -356,3 +356,29 @@ memoized vectors.
 - Interactive cards and house piles are named by visually hidden text, with their artwork `aria-hidden`; static
   cards are `role="img"` with a label.
 - A "Skip to content" link, keyboard play, reduced motion and the four-colour deck are already in place.
+
+**A-040 — Single-origin production deployment** · 2026-12-08
+Production serves everything from one origin behind Caddy: `/api/*` → backend replicas (prefix stripped),
+`/socket.io/*` → backend replicas, everything else → Next.js. This keeps auth cookies first-party, so the `/admin`
+middleware can read them. The frontend is built with `NEXT_PUBLIC_API_URL=/api` and an empty
+`NEXT_PUBLIC_SOCKET_URL` (same origin). The backend's `COOKIE_PATH_PREFIX=/api` keeps the refresh cookie scoped to
+`/api/auth`, the path the browser actually sees.
+
+**A-041 — Two replicas without required stickiness** · 2026-12-08
+Rooms, locks, timers and broadcasts already live in Redis (Socket.IO Redis adapter), so any replica can serve any
+player. The client connects WebSocket-first, so no stickiness is needed. Caddy still sets a `seep_lb` cookie so a
+long-polling fallback stays on one replica. `backend/tests/multi-instance.test.ts` plays a full match with players
+split across two instances.
+
+**A-042 — Production secrets are enforced** · 2026-12-08
+With `NODE_ENV=production`, the backend refuses to start if the JWT secrets are the dev defaults, shorter than 32
+characters, or equal to each other (`backend/tests/env.test.ts`).
+
+**A-043 — Migrations and backups** · 2026-12-08
+A one-shot `migrate` service runs `prisma migrate deploy` on every `up`, and both backends depend on it completing
+successfully. Backups are a nightly host `pg_dump` cron (see `docs/DEPLOY.md` §5), not part of the stack.
+
+**A-044 — CI** · 2026-12-08
+GitHub Actions runs install → lint (ESLint + Prettier) → typecheck → unit/integration tests (Postgres and Redis
+service containers) → build, then a separate job runs the Playwright E2E suite. It also builds both Docker images.
+A post-deploy smoke suite (`frontend/e2e-deployed`) plays a deal and checks `/admin` against a running stack.

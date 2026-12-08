@@ -92,7 +92,7 @@ export function authRoutes(ctx: AppContext): FastifyPluginAsync {
         include: { user: true },
       });
       if (!session) {
-        clearAuthCookies(reply);
+        clearAuthCookies(ctx, reply);
         throw new AppError('UNAUTHORIZED', 'Session expired.', 401);
       }
       if (session.revokedAt) {
@@ -100,11 +100,11 @@ export function authRoutes(ctx: AppContext): FastifyPluginAsync {
           where: { family: session.family, revokedAt: null },
           data: { revokedAt: new Date() },
         });
-        clearAuthCookies(reply);
+        clearAuthCookies(ctx, reply);
         throw new AppError('UNAUTHORIZED', 'Session expired.', 401);
       }
       if (session.expiresAt.getTime() <= Date.now()) {
-        clearAuthCookies(reply);
+        clearAuthCookies(ctx, reply);
         throw new AppError('UNAUTHORIZED', 'Session expired.', 401);
       }
       assertNotBanned(session.user);
@@ -124,7 +124,7 @@ export function authRoutes(ctx: AppContext): FastifyPluginAsync {
           data: { revokedAt: new Date() },
         });
       }
-      clearAuthCookies(reply);
+      clearAuthCookies(ctx, reply);
       return reply.code(204).send();
     });
   };
