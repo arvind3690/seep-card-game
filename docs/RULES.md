@@ -125,6 +125,7 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
 
 - Puts the card on the floor as a loose card. Illegal if the card could capture (see §6).
 - Illegal if it would break the ownership invariant (for example throwing your last card matching a house you own).
+- **A card that can join your own house can't be thrown loose.** **[config] `throwMustJoinOwnHouse` default true (fixed, not a room option).** If the mover owns a house of value V and card `c` plus loose cards can make V (a legal CEMENT onto that house), throwing `c` is illegal (`MUST_JOIN_HOUSE`). The player may add it to the house, use it to BUILD another house, capture with it, or play a different card. Example: you own a 12-house with J and 4 loose. An A (A + J) or an 8 (8 + 4) can't be thrown, but an A can still build a 10 with a loose 9.
 - If the thrown card's value equals an existing house value, it captures that house instead. That's handled because THROW is illegal whenever a capture is possible.
 
 ## 8. End of deal
@@ -195,7 +196,7 @@ replay(config, players, seed, moves): MatchState
 ```
 
 - `GameEvent` examples: `DEALT`, `BID_MADE`, `REDEAL`, `CARD_THROWN`, `HOUSE_BUILT`, `HOUSE_BROKEN`, `HOUSE_CEMENTED`, `HOUSES_MERGED`, `CAPTURED`, `SEEP`, `HALF_ENDED`, `RESERVE_PICKED`, `DEAL_ENDED`, `BAAZI_WON`, `MATCH_ENDED`. The UI drives animations from these events.
-- `RuleErrorCode` examples: `NOT_YOUR_TURN`, `CARD_NOT_IN_HAND`, `BID_OUT_OF_RANGE`, `BID_CARD_NOT_HELD`, `OPENING_MUST_USE_BID`, `MUST_CAPTURE`, `CAPTURE_NOT_MAXIMAL`, `HOUSE_VALUE_OUT_OF_RANGE`, `MUST_HOLD_HOUSE_CARD`, `CANNOT_BREAK_OWN_HOUSE`, `CANNOT_BREAK_CEMENTED`, `BREAK_NEEDS_HAND_CARD`, `SUM_MISMATCH`, `OVERLAPPING_SETS`, `HOUSE_LIMIT`, `MUST_SEEP`.
+- `RuleErrorCode` examples: `NOT_YOUR_TURN`, `CARD_NOT_IN_HAND`, `BID_OUT_OF_RANGE`, `BID_CARD_NOT_HELD`, `OPENING_MUST_USE_BID`, `MUST_CAPTURE`, `CAPTURE_NOT_MAXIMAL`, `HOUSE_VALUE_OUT_OF_RANGE`, `MUST_HOLD_HOUSE_CARD`, `CANNOT_BREAK_OWN_HOUSE`, `CANNOT_BREAK_CEMENTED`, `BREAK_NEEDS_HAND_CARD`, `SUM_MISMATCH`, `OVERLAPPING_SETS`, `HOUSE_LIMIT`, `MUST_SEEP`, `MUST_JOIN_HOUSE`.
 
 ## 13. Test scenarios that must exist (minimum)
 
@@ -218,6 +219,7 @@ replay(config, players, seed, moves): MatchState
 17. TWO/THREE draw pile: hands of 4, one draw after every play, never more than 4 in hand, no half break.
 18. TWO/THREE seep: no points; the previous player's pile moves to the sweeper (only theirs in THREE). FOUR unchanged.
 19. Minimum 20 loses the baazi (FOUR/TWO) or scores nothing for the deal (THREE); THREE is won at 100.
+20. A card that can join the mover's own house can't be thrown; adding it, building another house or capturing still works; non-owners are not restricted.
 15. 9-point rule ends the baazi. A 100 lead wins the baazi. Dealer rotation per §9.2.
 16. TWO: reserve hands, loose cards carry over, no house survives the half.
 17. THREE: 16 cards each, solo ownership rules, target score.

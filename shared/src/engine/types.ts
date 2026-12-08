@@ -190,6 +190,7 @@ export type RuleErrorCode =
   | 'ABSORB_NOT_MAXIMAL'
   | 'HOUSE_LIMIT'
   | 'MUST_SEEP'
+  | 'MUST_JOIN_HOUSE'
   | 'VARIANT_NOT_SUPPORTED'
   | 'INVALID_SETUP';
 

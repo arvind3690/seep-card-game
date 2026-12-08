@@ -2,7 +2,13 @@
  * validateMove (RULES.md §12): turn, phase, bid and opening checks on top of `resolvePlay`.
  */
 import { isCardId, value } from './cards';
-import { filterOpening, isOwnerSeep, legalPlaysForSeat, ownerSeepPossible } from './legal';
+import {
+  cardsThatMustJoin,
+  filterOpening,
+  isOwnerSeep,
+  legalPlaysForSeat,
+  ownerSeepPossible,
+} from './legal';
 import { fail, isHouseValue, resolvePlay, type PlayResolution, type Result } from './rules';
 import { holdsValue, seatOf } from './table';
 import type { MatchState, Move, PlayerId, Seat, ValidationResult } from './types';
@@ -66,6 +72,18 @@ export function checkMove(state: MatchState, playerId: PlayerId, move: Move): Re
     }
   }
 
+  // §7: a card that can join a house the mover owns cannot be thrown loose.
+  if (
+    move.type === 'THROW' &&
+    state.config.rules.throwMustJoinOwnHouse &&
+    state.houses.some((h) => h.owners.includes(state.players[seat] ?? ''))
+  ) {
+    const plays = legalPlaysForSeat({ ...state, config: noJoinRule(state) }, seat);
+    if (cardsThatMustJoin(state, seat, plays).has(move.cardId)) {
+      return fail('MUST_JOIN_HOUSE');
+    }
+  }
+
   // Forced seep (§6): an owner who can sweep the floor with their house must take it.
   if (ownerSeepPossible(state, seat) && !isOwnerSeep(state, seat, move)) {
     const seeps = legalPlaysForSeat(state, seat).filter((m) => isOwnerSeep(state, seat, m));
@@ -78,6 +96,11 @@ export function checkMove(state: MatchState, playerId: PlayerId, move: Move): Re
     }
   }
   return { ok: true, value: { seat, resolution: resolved.value } };
+}
+
+/** The config with the §7 throw restriction off, to list every candidate play for the check itself. */
+function noJoinRule(state: MatchState): MatchState['config'] {
+  return { ...state.config, rules: { ...state.config.rules, throwMustJoinOwnHouse: false } };
 }
 
 export function validateMove(state: MatchState, playerId: PlayerId, move: Move): ValidationResult {

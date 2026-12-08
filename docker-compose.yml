@@ -21,6 +21,8 @@ x-backend: &backend
     PORT: '4000'
     DATABASE_URL: postgresql://${POSTGRES_USER:-seep}:${POSTGRES_PASSWORD:-seep}@postgres:5432/${POSTGRES_DB:-seep}?schema=public
     REDIS_URL: redis://redis:6379
+    # Own key prefix, so a local `pnpm dev` backend on the same Redis never touches production rooms.
+    REDIS_PREFIX: ${REDIS_PREFIX:-seep-prod:}
     CORS_ORIGIN: ${PUBLIC_URL:-https://localhost}
     PUBLIC_WEB_URL: ${PUBLIC_URL:-https://localhost}
     COOKIE_PATH_PREFIX: /api

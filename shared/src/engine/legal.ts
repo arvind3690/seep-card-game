@@ -171,9 +171,31 @@ export function ownerSeepPossible(state: MatchState, seat: Seat): boolean {
   });
 }
 
+/** True when `move` adds a card to a house the mover owns (§7 `throwMustJoinOwnHouse`). */
+function joinsOwnHouse(state: MatchState, mover: PlayerId, move: PlayMove): boolean {
+  if (move.type !== 'CEMENT') return false;
+  return state.houses.some((h) => h.id === move.houseId && h.owners.includes(mover));
+}
+
+/**
+ * §7 `throwMustJoinOwnHouse`: a card that can be added to a house the mover owns may not be thrown loose.
+ * Returns the cards (from `plays`) that are blocked from THROW.
+ */
+export function cardsThatMustJoin(
+  state: MatchState,
+  seat: Seat,
+  plays: readonly PlayMove[],
+): Set<CardId> {
+  if (!state.config.rules.throwMustJoinOwnHouse) return new Set();
+  const mover = playerAt(state, seat);
+  return new Set(plays.filter((m) => joinsOwnHouse(state, mover, m)).map((m) => m.cardId));
+}
+
 /** Legal card plays for a seat, ignoring whose turn it is (phase rules still apply). */
 export function legalPlaysForSeat(state: MatchState, seat: Seat): PlayMove[] {
   let plays = candidatePlays(state, seat);
+  const mustJoin = cardsThatMustJoin(state, seat, plays);
+  if (mustJoin.size > 0) plays = plays.filter((m) => m.type !== 'THROW' || !mustJoin.has(m.cardId));
   if (state.phase === 'OPENING' && state.bid !== null) plays = filterOpening(plays, state.bid);
   if (ownerSeepPossible(state, seat)) {
     const seeps = plays.filter((m) => isOwnerSeep(state, seat, m));

@@ -180,3 +180,51 @@ describe('§6 forced seep for house owners', () => {
     expectAccepted(s, 0, { type: 'THROW', cardId: '2C' });
   });
 });
+
+describe('§7 a card that can join your own house cannot be thrown loose', () => {
+  // Seat 0 owns a house of 12 and holds a Q for it. Floor: J, 4 and 9 loose.
+  const s = scenario({
+    hands: [['AH', '8S', 'QH', '2C', '10H'], ['AD', '3S'], ['5H'], ['6H']],
+    loose: ['JC', '4S', '9D'],
+    houses: [{ cards: ['8D', '4C'], value: 12, owners: [0] }],
+  });
+
+  it('rejects throwing the A (A + J = 12) and the 8 (8 + 4 = 12)', () => {
+    expectRejected(s, 0, { type: 'THROW', cardId: 'AH' }, 'MUST_JOIN_HOUSE');
+    expectRejected(s, 0, { type: 'THROW', cardId: '8S' }, 'MUST_JOIN_HOUSE');
+    const throws = legal(s)
+      .filter((m) => m.type === 'THROW')
+      .map((m) => m.cardId);
+    expect(throws).not.toContain('AH');
+    expect(throws).not.toContain('8S');
+  });
+
+  it('lets them go into the 12 house instead', () => {
+    expectAccepted(s, 0, { type: 'CEMENT', cardId: 'AH', houseId: 'h1', looseCardIds: ['JC'] });
+    expectAccepted(s, 0, { type: 'CEMENT', cardId: '8S', houseId: 'h1', looseCardIds: ['4S'] });
+  });
+
+  it('still allows using the card to build another house', () => {
+    // A + 9 = 10, and seat 0 holds a 10.
+    expectAccepted(s, 0, { type: 'BUILD', cardId: 'AH', looseCardIds: ['9D'], value: 10 });
+  });
+
+  it('cards that cannot join the house may still be thrown', () => {
+    expectAccepted(s, 0, { type: 'THROW', cardId: '2C' });
+  });
+
+  it('does not restrict players who do not own the house', () => {
+    const other = { ...s, turn: 1 };
+    expectAccepted(other, 1, { type: 'THROW', cardId: 'AD' });
+  });
+
+  it('is off for configs created before the rule existed', () => {
+    const legacy = scenario({
+      hands: [['AH', 'QH'], ['3S'], ['5H'], ['6H']],
+      loose: ['JC', '9D'],
+      houses: [{ cards: ['8D', '4C'], value: 12, owners: [0] }],
+      rules: { throwMustJoinOwnHouse: undefined },
+    });
+    expectAccepted(legacy, 0, { type: 'THROW', cardId: 'AH' });
+  });
+});

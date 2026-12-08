@@ -49,6 +49,7 @@ describe('move and rule-config schemas', () => {
       ownerMustSeep: false,
       dealStyle: 'PACKETS',
       seepTakesPile: false,
+      throwMustJoinOwnHouse: false,
       targetScore: 150,
     });
     expect(fixed).toEqual({ targetScore: 150 });

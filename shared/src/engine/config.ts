@@ -85,6 +85,11 @@ export interface RuleConfig {
    * seep scores no points. Default true for TWO and THREE, false for FOUR. Missing = false. Not a room option (R-021).
    */
   seepTakesPile?: boolean;
+  /**
+   * §7 a card that can join a house you own (with loose cards summing to its value) cannot be thrown loose. It must
+   * be added to the house, or used for another move. Default true. Missing = off. Not a room option (R-023).
+   */
+  throwMustJoinOwnHouse?: boolean;
 }
 
 export interface MatchConfig {
@@ -114,6 +119,7 @@ export function defaultRuleConfig(mode: TableMode): RuleConfig {
     ownerMustSeep: true,
     dealStyle: mode === 'FOUR' ? 'PACKETS' : 'DRAW',
     seepTakesPile: mode !== 'FOUR',
+    throwMustJoinOwnHouse: true,
   };
 }
 

@@ -94,6 +94,7 @@ export const ruleConfigSchema = z.object({
   ownerMustSeep: z.boolean().optional(),
   dealStyle: z.enum(['PACKETS', 'DRAW']).optional(),
   seepTakesPile: z.boolean().optional(),
+  throwMustJoinOwnHouse: z.boolean().optional(),
 }) satisfies z.ZodType<RuleConfig>;
 
 /**
@@ -102,5 +103,11 @@ export const ruleConfigSchema = z.object({
  * (unknown keys are stripped).
  */
 export const ruleOverridesSchema = ruleConfigSchema
-  .omit({ maxHouses: true, ownerMustSeep: true, dealStyle: true, seepTakesPile: true })
+  .omit({
+    maxHouses: true,
+    ownerMustSeep: true,
+    dealStyle: true,
+    seepTakesPile: true,
+    throwMustJoinOwnHouse: true,
+  })
   .partial();

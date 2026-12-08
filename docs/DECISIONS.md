@@ -346,6 +346,19 @@ baazi lead. THREE keeps its existing minimum semantics (a deal under the minimum
 admin/room-overridable defaults like before. Admin-saved defaults in `/admin/settings`, if any, still take
 precedence.
 
+**R-023 — A card that can join your own house can't be thrown loose** · 2026-12-09
+Owner's rule: "I own a 12-house, J and 4 are loose: I can't throw an A or an 8 loose. It must go into my 12 house,
+unless I use it to make another house." → `throwMustJoinOwnHouse` (default true, every table size, like R-018/R-019;
+not overridable; missing in older configs = off). A THROW is illegal (`MUST_JOIN_HOUSE`) when the same card has a
+legal CEMENT onto a house the mover **owns** (hand card + loose cards summing to the house value). BUILD of a
+different house, CAPTURE and other cards stay legal. Only owned houses count (not a partner's or an opponent's). The
+check reuses the legal-move enumerator, so `getLegalMoves` never offers such a throw.
+
+**R-024 — Production uses its own Redis prefix** · 2026-12-09
+A local `pnpm dev` backend and the Docker prod stack on the same machine shared Redis keys (`seep:`). The old prod
+replicas' sweepers then played bot turns in dev rooms with an older engine, leaving a 2-player game with the bot out
+of cards while the draw pile still had 32. The prod compose backends now default to `REDIS_PREFIX=seep-prod:`.
+
 **A-033 — CSRF and origin checks** · 2026-12-08
 On top of SameSite=Lax httpOnly cookies:
 

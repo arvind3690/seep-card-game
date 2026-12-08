@@ -29,6 +29,8 @@ export const RULE_ERROR_MESSAGES: Record<RuleErrorCode, string> = {
   HOUSE_LIMIT:
     'There are already 2 houses on the floor. Add to one of them, capture, or throw instead.',
   MUST_SEEP: 'You own a house and can sweep the whole floor with it, so you must take the seep.',
+  MUST_JOIN_HOUSE:
+    'That card can go into your house with cards on the floor, so it cannot be thrown loose. Add it to your house or use it to build another.',
   VARIANT_NOT_SUPPORTED: 'That rule variant is not available yet.',
   INVALID_SETUP: 'The match setup is invalid.',
 };

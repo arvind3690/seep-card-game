@@ -231,7 +231,7 @@ const RULES: { title: string; body: string }[] = [
   },
   {
     title: 'Houses',
-    body: 'Houses are worth 9–13. Whoever owns a house must keep a card of its value in hand. Cemented (pakka) houses cannot be raised. Only 2 houses can be on the floor at once. Every house is captured before the deal ends.',
+    body: 'Houses are worth 9–13. Whoever owns a house must keep a card of its value in hand. Cemented (pakka) houses cannot be raised. Only 2 houses can be on the floor at once. If a card in your hand can go into your own house with cards on the floor, you can’t throw it loose: add it to your house (or use it to build another). Every house is captured before the deal ends.',
   },
   {
     title: 'Seep',
