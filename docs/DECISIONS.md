@@ -304,6 +304,25 @@ RULES.md §9.3 leaves some points open; these are the choices made:
   before the void-hand rule and does not count toward `maxRedeals`. The `REDEAL` event carries
   `reason: 'FLOOR_POINT_CARD'` and the `shownFloor` (the cards are reshuffled, so showing them reveals nothing).
 
+**R-018 — At most 2 houses on the floor** · 2026-12-09
+Owner's table rule: only 2 houses may be on the floor at once. → `maxHouses` (default 2). A BUILD that would create a
+new house while 2 are down is rejected with `HOUSE_LIMIT`. Adding to, raising, cementing, merging into (same value)
+and capturing the existing houses are still allowed, and other cards are played loose. Not a room or admin option:
+`ruleOverridesSchema` omits it, so it always applies to new rooms. Configs stored before this rule (live rooms,
+replays) have no `maxHouses`, which means unlimited, so old matches replay exactly as they were played.
+
+**R-019 — House owners must take a seep** · 2026-12-09
+Owner's table rule: if a player **owns** (built, broke into or co-owns by cementing) the only house on the floor and
+holds its value, and a capture with that value would clear the whole floor (the house plus every loose card), they
+must make that capture. Every other move is rejected with `MUST_SEEP`, and `getLegalMoves` offers only the seep
+captures. Players who are not owners, including a partner who never contributed to the house, are free to sweep or
+not. When co-owners both could sweep, whoever has the turn first is forced. Example: you own a 13 and a 5 is loose;
+the player before you throws an 8 (5 + 8 = 13), so you must sweep with your King. This also forces a seep when the
+owner's house is the only thing on the floor. A seep is impossible with 2 houses down (one card captures one house).
+→ `ownerMustSeep` (default true), not overridable, and missing in older stored configs (= off), like R-018.
+The existing §6 rule ("a card that could capture cannot be thrown", e.g. with 3 and 5 loose you cannot throw a 3,
+5 or 8) already covered the owner's other request, so it is unchanged.
+
 **A-033 — CSRF and origin checks** · 2026-12-08
 On top of SameSite=Lax httpOnly cookies:
 

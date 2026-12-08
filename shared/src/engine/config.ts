@@ -63,6 +63,16 @@ export interface RuleConfig {
   thirtySplitCardsOnTie: boolean;
   /** §9.3 (THIRTY, Phase 6): lead that wins the match. Default 30. */
   thirtyLeadTarget: number;
+  /**
+   * §5 house limit: at most this many houses on the floor at once; a BUILD that would add another is illegal.
+   * Default 2. Missing (configs created before this rule) or null = unlimited. Not a room option (DECISIONS R-018).
+   */
+  maxHouses?: number | null;
+  /**
+   * §6 forced seep: an owner of a house who can capture it together with everything else on the floor must do so.
+   * Default true. Missing (configs created before this rule) = off. Not a room option (DECISIONS R-019).
+   */
+  ownerMustSeep?: boolean;
 }
 
 export interface MatchConfig {
@@ -88,6 +98,8 @@ export function defaultRuleConfig(mode: TableMode): RuleConfig {
     allowBreakPartnerHouse: true,
     thirtySplitCardsOnTie: true,
     thirtyLeadTarget: 30,
+    maxHouses: 2,
+    ownerMustSeep: true,
   };
 }
 

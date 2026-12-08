@@ -188,6 +188,8 @@ export type RuleErrorCode =
   | 'OVERLAPPING_SETS'
   | 'MUST_ABSORB_LOOSE'
   | 'ABSORB_NOT_MAXIMAL'
+  | 'HOUSE_LIMIT'
+  | 'MUST_SEEP'
   | 'VARIANT_NOT_SUPPORTED'
   | 'INVALID_SETUP';
 

@@ -130,6 +130,8 @@ export function checkInvariants(state: MatchState): void {
   expect(new Set(cards).size).toBe(52);
   const values = state.houses.map((h) => h.value);
   expect(new Set(values).size).toBe(values.length);
+  const maxHouses = state.config.rules.maxHouses ?? null;
+  if (maxHouses !== null) expect(state.houses.length).toBeLessThanOrEqual(maxHouses);
   for (const house of state.houses) {
     expect(house.value).toBeGreaterThanOrEqual(9);
     expect(house.value).toBeLessThanOrEqual(13);

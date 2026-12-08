@@ -43,5 +43,12 @@ describe('move and rule-config schemas', () => {
     expect(ruleConfigSchema.safeParse(defaultRuleConfig('FOUR')).success).toBe(true);
     expect(ruleOverridesSchema.safeParse({ baaziTarget: 0 }).success).toBe(false);
     expect(ruleOverridesSchema.safeParse({ targetScore: 150 }).success).toBe(true);
+    // The house limit and forced seep are fixed table rules: overrides cannot switch them off.
+    const fixed = ruleOverridesSchema.parse({
+      maxHouses: null,
+      ownerMustSeep: false,
+      targetScore: 150,
+    });
+    expect(fixed).toEqual({ targetScore: 150 });
   });
 });

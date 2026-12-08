@@ -203,6 +203,17 @@ function resolveCapture(state: MatchState, seat: Seat, move: CaptureMove): Resul
 function resolveBuild(state: MatchState, seat: Seat, move: BuildMove): Result<PlayResolution> {
   const target = move.value;
   if (!isHouseValue(target)) return fail('HOUSE_VALUE_OUT_OF_RANGE');
+  const maxHouses = state.config.rules.maxHouses ?? null;
+  if (
+    maxHouses !== null &&
+    !houseOfValue(state.houses, target) &&
+    state.houses.length >= maxHouses
+  ) {
+    return fail(
+      'HOUSE_LIMIT',
+      `There are already ${maxHouses} houses on the floor, so you cannot build another.`,
+    );
+  }
   const cardValue = value(move.cardId);
   if (cardValue > target) return fail('SUM_MISMATCH');
   const pick = takeLoose(state.loose, move.looseCardIds);

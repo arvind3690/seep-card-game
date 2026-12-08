@@ -612,9 +612,18 @@ describe('§13.9 / §13.10 CEMENT', () => {
 
   it('own house: adding a V card requires another V card', () => {
     const own = { ...oppHouse, owners: [0] };
-    const ok = scenario({ hands: [['9H', '9D', '3C'], ['2S'], ['3S'], ['4H']], houses: [own] });
+    // A loose K keeps this from being a forced seep (capturing the house would not clear the floor).
+    const ok = scenario({
+      hands: [['9H', '9D', '3C'], ['2S'], ['3S'], ['4H']],
+      houses: [own],
+      loose: ['KH'],
+    });
     expectAccepted(ok, 0, { type: 'CEMENT', cardId: '9H', houseId: 'h1' });
-    const bad = scenario({ hands: [['9H', '3C'], ['2S'], ['3S'], ['4H']], houses: [own] });
+    const bad = scenario({
+      hands: [['9H', '3C'], ['2S'], ['3S'], ['4H']],
+      houses: [own],
+      loose: ['KH'],
+    });
     expectRejected(bad, 0, { type: 'CEMENT', cardId: '9H', houseId: 'h1' }, 'MUST_HOLD_HOUSE_CARD');
   });
 

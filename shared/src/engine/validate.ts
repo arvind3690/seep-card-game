@@ -2,7 +2,7 @@
  * validateMove (RULES.md §12): turn, phase, bid and opening checks on top of `resolvePlay`.
  */
 import { isCardId, value } from './cards';
-import { legalPlaysForSeat, filterOpening } from './legal';
+import { filterOpening, isOwnerSeep, legalPlaysForSeat, ownerSeepPossible } from './legal';
 import { fail, isHouseValue, resolvePlay, type PlayResolution, type Result } from './rules';
 import { holdsValue, seatOf } from './table';
 import type { MatchState, Move, PlayerId, Seat, ValidationResult } from './types';
@@ -62,6 +62,18 @@ export function checkMove(state: MatchState, playerId: PlayerId, move: Move): Re
       return fail(
         'OPENING_MUST_USE_BID',
         `You can build or capture ${bid}, so you cannot throw on the opening move.`,
+      );
+    }
+  }
+
+  // Forced seep (§6): an owner who can sweep the floor with their house must take it.
+  if (ownerSeepPossible(state, seat) && !isOwnerSeep(state, seat, move)) {
+    const seeps = legalPlaysForSeat(state, seat).filter((m) => isOwnerSeep(state, seat, m));
+    if (seeps.length > 0) {
+      const v = state.houses[0]?.value ?? 0;
+      return fail(
+        'MUST_SEEP',
+        `You own the house of ${v} and can sweep the whole floor with a ${v}, so you must take the seep.`,
       );
     }
   }

@@ -227,11 +227,11 @@ const RULES: { title: string; body: string }[] = [
   },
   {
     title: 'Houses',
-    body: 'Houses are worth 9–13. Whoever owns a house must keep a card of its value in hand. Cemented (pakka) houses cannot be raised. Every house is captured before the deal ends.',
+    body: 'Houses are worth 9–13. Whoever owns a house must keep a card of its value in hand. Cemented (pakka) houses cannot be raised. Only 2 houses can be on the floor at once. Every house is captured before the deal ends.',
   },
   {
     title: 'Seep',
-    body: 'Clearing the whole floor in one capture is a Seep, worth 50 points (25 for the bidder’s opening move, 0 on the very last play).',
+    body: 'Clearing the whole floor in one capture is a Seep, worth 50 points (25 for the bidder’s opening move, 0 on the very last play). If you own the house and can sweep the floor with it, you must.',
   },
   {
     title: 'Winning',

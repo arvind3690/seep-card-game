@@ -142,10 +142,43 @@ export function filterOpening(moves: readonly PlayMove[], bid: number): PlayMove
   return moves.filter((m) => m.type === 'THROW' && value(m.cardId) === bid);
 }
 
+/**
+ * Forced seep (§6, `ownerMustSeep`): true when `move` is a CAPTURE by an owner of the only house on the floor,
+ * with that house's value, that takes the house and every loose card (so the floor ends up empty).
+ */
+export function isOwnerSeep(state: MatchState, seat: Seat, move: Move): boolean {
+  if (move.type !== 'CAPTURE' || state.houses.length !== 1) return false;
+  const house = state.houses[0];
+  if (!house || !house.owners.includes(playerAt(state, seat))) return false;
+  if (value(move.cardId) !== house.value) return false;
+  const takesHouse = move.targets.some((t) => t.kind === 'HOUSE' && t.houseId === house.id);
+  const taken = new Set(move.targets.flatMap((t) => (t.kind === 'LOOSE_SET' ? t.cardIds : [])));
+  return takesHouse && state.loose.every((c) => taken.has(c));
+}
+
+/**
+ * Cheap pre-check for the forced seep: the mover owns the only house, holds its value, and some maximal capture
+ * with that value takes every loose card.
+ */
+export function ownerSeepPossible(state: MatchState, seat: Seat): boolean {
+  if (!state.config.rules.ownerMustSeep || state.houses.length !== 1) return false;
+  const house = state.houses[0];
+  if (!house || !house.owners.includes(playerAt(state, seat))) return false;
+  if (!holdsValue(state.hands[seat] ?? [], house.value)) return false;
+  return captureOptions(state, house.value).some((targets) => {
+    const taken = targets.reduce((n, t) => n + (t.kind === 'LOOSE_SET' ? t.cardIds.length : 0), 0);
+    return taken === state.loose.length;
+  });
+}
+
 /** Legal card plays for a seat, ignoring whose turn it is (phase rules still apply). */
 export function legalPlaysForSeat(state: MatchState, seat: Seat): PlayMove[] {
-  const plays = candidatePlays(state, seat);
-  if (state.phase === 'OPENING' && state.bid !== null) return filterOpening(plays, state.bid);
+  let plays = candidatePlays(state, seat);
+  if (state.phase === 'OPENING' && state.bid !== null) plays = filterOpening(plays, state.bid);
+  if (ownerSeepPossible(state, seat)) {
+    const seeps = plays.filter((m) => isOwnerSeep(state, seat, m));
+    if (seeps.length > 0) return seeps;
+  }
   return plays;
 }
 

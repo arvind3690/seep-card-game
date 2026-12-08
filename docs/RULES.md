@@ -64,6 +64,7 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
 - **A loose card and a house of the same value can't coexist.** When a house of value V is created, broken into V or cemented, every **single loose card of value V** is automatically pulled into it, and the house becomes cemented.
 - Loose **sets** that sum to V can also be added. **[config] `absorbLooseSums` default `'PLAYER_CHOICE'`:** the player may add any non-overlapping loose sets summing to V. The alternative `'MAXIMAL'` forces a maximal non-overlapping collection, like capture.
 - You may only build or raise houses **for yourself**. You can never act on your partner's behalf.
+- **At most 2 houses on the floor.** **[config] `maxHouses` default 2 (fixed, not a room option).** While 2 houses are down, a BUILD that would create a new house is illegal (`HOUSE_LIMIT`). Adding to, raising, cementing or capturing the existing houses (and building into one of the same value) is still allowed; other cards are played loose.
 
 ### 5.1 BUILD (new ordinary house)
 - Hand card `c` + chosen loose cards `L` (≥1 card) with `value(c) + Σvalue(L) = V`, where `V ∈ 9..13`.
@@ -98,7 +99,8 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
   - **the house** of value `v` if one exists. A house can only be taken by a single card of exactly its value and can never be part of a summed set.
 - Sets must not overlap.
 - **Compulsory maximal capture:** the chosen collection must be *maximal*. After removing it, no further loose set summing to `v` may remain, and if a house of value `v` exists it **must** be taken. If several maximal collections exist, the player chooses.
-- **A THROW is illegal if card `c` could capture anything.** In that case the move must be a CAPTURE (or a BUILD/BREAK/CEMENT if one is legal for that card).
+- **A THROW is illegal if card `c` could capture anything.** In that case the move must be a CAPTURE (or a BUILD/BREAK/CEMENT if one is legal for that card). Example: with a 3 and a 5 loose, a 3, a 5 or an 8 (3 + 5) cannot be thrown.
+- **Forced seep for house owners.** **[config] `ownerMustSeep` default true (fixed, not a room option).** If the mover owns the only house on the floor, holds its value, and a capture with that value would clear the whole floor (the house plus all loose cards), that seep is the only legal move (`MUST_SEEP`). Players who are not owners of the house (including a partner who never contributed to it) may choose. If two players co-own the house, whoever gets the turn first must sweep. Example: you own a house of 13 with a 5 loose; the previous player throws an 8; you must sweep with your King.
 - Captured cards plus `c` go to the mover's side pile. Record the capturing side as **`lastCapturer`**.
 - **Seep (sweep):** if the floor (loose cards + houses) is empty after a capture, it's a seep:
   - Opening move of the deal (bidder's first play): **25** points. **[config] `seepFirstPlay` default 25**
@@ -178,7 +180,7 @@ replay(config, players, seed, moves): MatchState
 ```
 
 - `GameEvent` examples: `DEALT`, `BID_MADE`, `REDEAL`, `CARD_THROWN`, `HOUSE_BUILT`, `HOUSE_BROKEN`, `HOUSE_CEMENTED`, `HOUSES_MERGED`, `CAPTURED`, `SEEP`, `HALF_ENDED`, `RESERVE_PICKED`, `DEAL_ENDED`, `BAAZI_WON`, `MATCH_ENDED`. The UI drives animations from these events.
-- `RuleErrorCode` examples: `NOT_YOUR_TURN`, `CARD_NOT_IN_HAND`, `BID_OUT_OF_RANGE`, `BID_CARD_NOT_HELD`, `OPENING_MUST_USE_BID`, `MUST_CAPTURE`, `CAPTURE_NOT_MAXIMAL`, `HOUSE_VALUE_OUT_OF_RANGE`, `MUST_HOLD_HOUSE_CARD`, `CANNOT_BREAK_OWN_HOUSE`, `CANNOT_BREAK_CEMENTED`, `BREAK_NEEDS_HAND_CARD`, `SUM_MISMATCH`, `OVERLAPPING_SETS`.
+- `RuleErrorCode` examples: `NOT_YOUR_TURN`, `CARD_NOT_IN_HAND`, `BID_OUT_OF_RANGE`, `BID_CARD_NOT_HELD`, `OPENING_MUST_USE_BID`, `MUST_CAPTURE`, `CAPTURE_NOT_MAXIMAL`, `HOUSE_VALUE_OUT_OF_RANGE`, `MUST_HOLD_HOUSE_CARD`, `CANNOT_BREAK_OWN_HOUSE`, `CANNOT_BREAK_CEMENTED`, `BREAK_NEEDS_HAND_CARD`, `SUM_MISMATCH`, `OVERLAPPING_SETS`, `HOUSE_LIMIT`, `MUST_SEEP`.
 
 ## 13. Test scenarios that must exist (minimum)
 
@@ -196,6 +198,8 @@ replay(config, players, seed, moves): MatchState
 12. Seep values: first play 25, last play 0, otherwise 50.
 13. Leftover loose cards go to lastCapturer.
 14. Scoring sums to 100 (+ seeps) for random full deals (property test).
+15. A third house can't be built while 2 are down; adding to the existing houses still works.
+16. A house owner who can clear the floor with their house must seep; a non-owner may choose.
 15. 9-point rule ends the baazi. A 100 lead wins the baazi. Dealer rotation per §9.2.
 16. TWO: reserve hands, loose cards carry over, no house survives the half.
 17. THREE: 16 cards each, solo ownership rules, target score.
