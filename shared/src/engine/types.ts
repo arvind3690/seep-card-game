@@ -267,6 +267,8 @@ export type GameEvent =
       cardIds: CardId[];
     }
   | { type: 'SEEP'; seat: Seat; side: Side; cardId: CardId; points: number; kind: SeepKind }
+  /** `seepTakesPile` (TWO/THREE): the sweeper takes the whole captured pile of the player who played before them. */
+  | { type: 'PILE_TAKEN'; seat: Seat; fromSide: Side; toSide: Side; cardIds: CardId[] }
   | { type: 'TURN'; seat: Seat }
   | { type: 'HALF_ENDED'; looseCardIds: CardId[] }
   | { type: 'RESERVE_PICKED'; seat: Seat; cardIds: CardId[]; count: number }

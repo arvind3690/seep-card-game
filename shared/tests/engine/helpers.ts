@@ -22,6 +22,9 @@ import {
   type TableMode,
 } from '../../src/engine';
 
+/** The original 2/3-player rules (full hands, reserves, seep points), still used by configs stored before R-020. */
+export const CLASSIC: Partial<RuleConfig> = { dealStyle: 'PACKETS', seepTakesPile: false };
+
 export const PLAYER_IDS = ['p0', 'p1', 'p2', 'p3'] as const;
 
 export function playersFor(mode: TableMode): string[] {

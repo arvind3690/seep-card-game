@@ -186,9 +186,40 @@ export function startSecondHalf(state: MatchState): MatchState {
   return startSecondHalfWithEvents(state).state;
 }
 
+/** Hand size in the DRAW deal style (§3.8). */
+const DRAW_HAND_SIZE = 4;
+
+/** §3.8 DRAW: one card from the draw pile to `seat`, if any are left. */
+function drawOne(s: MatchState, seat: Seat, events: GameEvent[]): void {
+  const cards = s.stock.splice(0, 1);
+  if (cards.length === 0) return;
+  s.hands[seat]?.push(...cards);
+  events.push({ type: 'DEALT', seat, cardIds: cards, count: cards.length });
+}
+
+/**
+ * §3.8 DRAW: after the opening move the bidder refills to 4, then every other player gets 4 counterclockwise.
+ * The rest of the deck stays face down as the draw pile.
+ */
+function dealDrawHands(s: MatchState, events: GameEvent[]): void {
+  const n = seatCount(s.config.mode);
+  for (let i = 0; i < n; i += 1) {
+    const seat = (s.bidder + i) % n;
+    const give = Math.max(0, DRAW_HAND_SIZE - (s.hands[seat]?.length ?? 0));
+    const cards = s.stock.splice(0, give);
+    if (cards.length !== give) invariantFailure('deck ran out while dealing');
+    s.hands[seat]?.push(...cards);
+    events.push({ type: 'DEALT', seat, cardIds: cards, count: cards.length });
+  }
+}
+
 /** §3.7: deal the rest of the deck in packets of 4 counterclockwise from the bidder. */
 function dealRest(s: MatchState, events: GameEvent[]): void {
   const mode = s.config.mode;
+  if (s.config.rules.dealStyle === 'DRAW') {
+    dealDrawHands(s, events);
+    return;
+  }
   const n = seatCount(mode);
   const full = HAND_SIZE[mode];
   const need = s.hands.map((hand, seat) => (seat === s.bidder ? full - 1 : full) - hand.length);
@@ -218,6 +249,20 @@ function seepKind(s: MatchState, wasDealOpening: boolean, handsEmpty: boolean): 
     if (finalPlay || s.config.rules.firstHalfLastSeepIsLastPlay) return 'LAST';
   }
   return 'NORMAL';
+}
+
+/** §6 seepTakesPile: the sweeper takes the whole captured pile of the player who played just before them. */
+function takePreviousPile(s: MatchState, seat: Seat, events: GameEvent[]): void {
+  const mode = s.config.mode;
+  const n = seatCount(mode);
+  const fromSide = sideOf(mode, (seat + n - 1) % n);
+  const toSide = sideOf(mode, seat);
+  const pile = s.captured[fromSide] ?? [];
+  if (fromSide === toSide || pile.length === 0) return;
+  const cardIds = [...pile];
+  s.captured[fromSide] = [];
+  s.captured[toSide]?.push(...cardIds);
+  events.push({ type: 'PILE_TAKEN', seat, fromSide, toSide, cardIds });
 }
 
 function applyPlay(
@@ -258,14 +303,19 @@ function applyPlay(
   if (wasOpening) {
     if (wasDealOpening) dealRest(s, events);
     s.phase = 'PLAYING';
+  } else if (rules.dealStyle === 'DRAW') {
+    // §3.8: every play is followed by a draw, so hands stay at 4 until the draw pile runs out.
+    drawOne(s, seat, events);
   }
 
   const handsEmpty = s.hands.every((h) => h.length === 0);
   if (res.isCapture && s.loose.length === 0 && s.houses.length === 0) {
     const kind = seepKind(s, wasDealOpening, handsEmpty);
     // THIRTY (§9.3): a seep scores the capture value of the sweeping card, on every play.
-    const points =
-      rules.variant === 'THIRTY'
+    // §6 seepTakesPile: no seep points; the sweeper takes the previous player's pile instead.
+    const points = rules.seepTakesPile
+      ? 0
+      : rules.variant === 'THIRTY'
         ? value(move.cardId)
         : kind === 'FIRST'
           ? rules.seepFirstPlay
@@ -274,6 +324,7 @@ function applyPlay(
             : rules.seepValue;
     s.seeps.push({ seat, side, cardId: move.cardId, points, kind, play: s.plays, half: s.half });
     events.push({ type: 'SEEP', seat, side, cardId: move.cardId, points, kind });
+    if (rules.seepTakesPile) takePreviousPile(s, seat, events);
   }
 
   s.turn = nextSeat(mode, seat);
@@ -283,7 +334,8 @@ function applyPlay(
   }
 
   if (s.houses.length > 0) invariantFailure('a house survived until every hand was empty');
-  if (mode === 'TWO' && s.half === 1) {
+  if (s.stock.length > 0) invariantFailure('hands ran out before the draw pile');
+  if (mode === 'TWO' && s.half === 1 && rules.dealStyle !== 'DRAW') {
     s.phase = 'HALF_BREAK';
     events.push({ type: 'HALF_ENDED', looseCardIds: [...s.loose] });
     return;

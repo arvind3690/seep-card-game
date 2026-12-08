@@ -26,6 +26,8 @@ export const MAX_HOUSE_VALUE = 13;
 
 export type Variant = 'HUNDRED' | 'THIRTY';
 export type AbsorbMode = 'PLAYER_CHOICE' | 'MAXIMAL';
+/** PACKETS: full hands dealt after the opening (§3.7). DRAW: hands of 4, refilled from a draw pile (§3.8). */
+export type DealStyle = 'PACKETS' | 'DRAW';
 
 export interface RuleConfig {
   /** Scoring variant (§9). THIRTY is stubbed until Phase 6. */
@@ -42,15 +44,15 @@ export interface RuleConfig {
   seepLastPlay: number;
   /** §10: in TWO, a seep on the last play of the first half scores `seepLastPlay` instead of `seepValue`. Default false (normal 50). */
   firstHalfLastSeepIsLastPlay: boolean;
-  /** §9.1: the minimum ("9-point") rule. Default ON for FOUR and TWO, OFF for THREE. */
+  /** §9.1: the minimum rule. Default ON for every mode (DECISIONS R-022). */
   minimumRule: boolean;
-  /** §9.1: points needed per deal under the minimum rule. Default 9. */
+  /** §9.1: points needed per deal under the minimum rule. Default 20 (R-022). */
   minimumPoints: number;
   /** §9.1: lead needed to win a baazi (FOUR / TWO). Default 100. */
   baaziTarget: number;
   /** §9.1: baazis needed to win the match (FOUR / TWO). Default 1. */
   baazisToWin: number;
-  /** §9.1: cumulative score that wins a THREE-player match. Default 200. */
+  /** §9.1: cumulative score that wins a THREE-player match. Default 100 (R-022). */
   targetScore: number;
   /** §10: in TWO, the first player of the second half opens with a bid. Default false. */
   rebidSecondHalf: boolean;
@@ -73,6 +75,16 @@ export interface RuleConfig {
    * Default true. Missing (configs created before this rule) = off. Not a room option (DECISIONS R-019).
    */
   ownerMustSeep?: boolean;
+  /**
+   * §3.8 deal style. Default DRAW for TWO and THREE, PACKETS for FOUR. Missing (configs created before this rule) =
+   * PACKETS. Not a room option (DECISIONS R-020).
+   */
+  dealStyle?: DealStyle;
+  /**
+   * §6 seep takes the pile: the sweeper takes the captured pile of the player who played just before them, and a
+   * seep scores no points. Default true for TWO and THREE, false for FOUR. Missing = false. Not a room option (R-021).
+   */
+  seepTakesPile?: boolean;
 }
 
 export interface MatchConfig {
@@ -89,17 +101,19 @@ export function defaultRuleConfig(mode: TableMode): RuleConfig {
     seepFirstPlay: 25,
     seepLastPlay: 0,
     firstHalfLastSeepIsLastPlay: false,
-    minimumRule: mode !== 'THREE',
-    minimumPoints: 9,
+    minimumRule: true,
+    minimumPoints: 20,
     baaziTarget: 100,
     baazisToWin: 1,
-    targetScore: 200,
+    targetScore: 100,
     rebidSecondHalf: false,
     allowBreakPartnerHouse: true,
     thirtySplitCardsOnTie: true,
     thirtyLeadTarget: 30,
     maxHouses: 2,
     ownerMustSeep: true,
+    dealStyle: mode === 'FOUR' ? 'PACKETS' : 'DRAW',
+    seepTakesPile: mode !== 'FOUR',
   };
 }
 

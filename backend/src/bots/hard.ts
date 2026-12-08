@@ -19,6 +19,7 @@ import { knowledgeConsistent, unseenCards } from './knowledge';
 import {
   chooseBid,
   chooseMedium,
+  pileSeepValues,
   rankMoves,
   scoreMove,
   viewContext,
@@ -134,19 +135,27 @@ function worldContext(s: MatchState, seat: number): EvalContext {
   const rules = s.config.rules;
   const lastPlay =
     s.hands.every((h, i) => (i === seat ? h.length === 1 : h.length === 0)) &&
-    s.reserves.length === 0;
+    s.reserves.length === 0 &&
+    s.stock.length === 0;
   return {
     me: s.players[seat] ?? '',
     floor: { loose: s.loose, houses: s.houses },
     variant: rules.variant,
-    seepNow:
-      s.phase === 'OPENING' && s.half === 1
-        ? rules.seepFirstPlay
-        : lastPlay
-          ? rules.seepLastPlay
-          : rules.seepValue,
-    seepNext: rules.seepValue,
-    thirty: rules.variant === 'THIRTY',
+    ...(rules.seepTakesPile
+      ? (() => {
+          const pile = pileSeepValues(s.captured, seat, rules.variant);
+          return { seepNow: pile.now, seepNext: pile.next, thirty: false };
+        })()
+      : {
+          seepNow:
+            s.phase === 'OPENING' && s.half === 1
+              ? rules.seepFirstPlay
+              : lastPlay
+                ? rules.seepLastPlay
+                : rules.seepValue,
+          seepNext: rules.seepValue,
+          thirty: rules.variant === 'THIRTY',
+        }),
     oppHolds: (v) => (oppValues.has(v) ? 0.85 : 0.05),
   };
 }

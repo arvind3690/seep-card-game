@@ -16,7 +16,7 @@ import {
   type MatchState,
   type TableMode,
 } from '../../src/engine';
-import { playersFor, randomPlayout } from './helpers';
+import { playersFor, randomPlayout, CLASSIC } from './helpers';
 
 function hiddenFrom(state: MatchState, seat: number | null): Set<CardId> {
   const hidden = new Set<CardId>([...state.stock, ...state.reserves.flat()]);
@@ -111,7 +111,7 @@ describe.each(['FOUR', 'THREE', 'TWO'] as TableMode[])('%s redaction', (mode) =>
 describe('reserve hands', () => {
   it('reports reserve counts per player, not cards', () => {
     let s = startDealWithEvents(
-      createMatch(createMatchConfig('TWO'), playersFor('TWO'), 'res'),
+      createMatch(createMatchConfig('TWO', CLASSIC), playersFor('TWO'), 'res'),
     ).state;
     for (let i = 0; i < 2; i++) {
       const pid = s.players[s.turn] as string;

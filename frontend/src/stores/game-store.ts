@@ -37,6 +37,8 @@ export interface SeepFlash {
   seat: Seat;
   side: Side;
   points: number;
+  /** 2/3 players: the swept player's pile that the sweeper took (side = seat in those modes). */
+  taken: { fromSide: Side; count: number } | null;
 }
 
 export interface CaptureFlash {
@@ -197,7 +199,29 @@ export const useGame = create<GameState>()((set, get) => {
       const patch: Partial<GameState> = { lastEvents: batch.events, eventSeq: batch.seq };
       for (const e of batch.events) {
         if (e.type === 'SEEP')
-          patch.seep = { id: nextId(), seat: e.seat, side: e.side, points: e.points };
+          patch.seep = { id: nextId(), seat: e.seat, side: e.side, points: e.points, taken: null };
+        if (e.type === 'PILE_TAKEN') {
+          if (patch.seep)
+            patch.seep = {
+              ...patch.seep,
+              taken: { fromSide: e.fromSide, count: e.cardIds.length },
+            };
+          const names = get().room?.seats;
+          const taker = names?.[e.seat]?.username ?? 'A player';
+          const loser = names?.[e.fromSide]?.username ?? 'the previous player';
+          patch.chat = [
+            ...(patch.chat ?? get().chat).slice(-99),
+            {
+              id: `pile-${batch.seq}-${nextId()}`,
+              kind: 'system',
+              userId: null,
+              username: 'Dealer',
+              seat: null,
+              text: `${taker} swept the floor and took ${loser}'s ${e.cardIds.length} cards.`,
+              at: Date.now(),
+            },
+          ];
+        }
         if (e.type === 'CAPTURED') {
           patch.capture = { id: nextId(), side: e.side, seat: e.seat, cardIds: e.cardIds };
         }

@@ -389,6 +389,16 @@ export function GameTable({
               cardWidth={floorWidth}
             />
           </div>
+          {view.config.rules.dealStyle === 'DRAW' && view.phase === 'PLAYING' && (
+            <div
+              className="absolute right-[6%] top-1/2 -translate-y-1/2 rounded-md border border-gold/40 bg-black/50 px-2 py-1 text-center text-xs text-gold-light"
+              data-testid="draw-pile"
+              aria-label={`${view.stockCount} cards left in the draw pile`}
+            >
+              <span className="block font-display text-lg leading-none">{view.stockCount}</span>
+              <span className="text-[10px] uppercase tracking-wider text-ivory/70">deck</span>
+            </div>
+          )}
           {me && (
             <div className={cn('absolute z-10', SPOT_CLASS.bottom)}>
               <PlayerSeat

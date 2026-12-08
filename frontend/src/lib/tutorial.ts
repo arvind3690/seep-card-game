@@ -84,7 +84,8 @@ export const LESSONS: Lesson[] = [
   {
     id: 'seep',
     title: '5 · Seep!',
-    teach: 'Clear the whole floor in one capture to score a Seep — worth 50 points.',
+    teach:
+      'Clear the whole floor in one capture: a Seep. With 2 or 3 players you also take every card the player before you has captured (with 4 players a Seep is worth 50 points).',
     hint: 'The floor adds up to 10. Sweep it with the 10♦.',
     hand: ['10D', '2S', 'QH'],
     rivalHand: ['3H', '5H'],
@@ -92,7 +93,7 @@ export const LESSONS: Lesson[] = [
     houses: [],
     goal: (m, after) =>
       m.type === 'CAPTURE' && after.loose.length === 0 && after.houses.length === 0,
-    success: 'SEEP! You swept the floor for 50 points.',
+    success: 'SEEP! You swept the floor, and any cards your rival had captured are yours now.',
   },
 ];
 

@@ -12,10 +12,11 @@ import {
   scoreDeal,
   settleDeal,
   startDealWithEvents,
+  value,
   type CardId,
   type MatchState,
 } from '../../src/engine';
-import { checkInvariants, play, playersFor, randomPlayout, scenario } from './helpers';
+import { CLASSIC, checkInvariants, play, playersFor, randomPlayout, scenario } from './helpers';
 
 const THIRTY = { variant: 'THIRTY' as const };
 const RUNS = Number(process.env.SEEP_PROPERTY_RUNS ?? 300);
@@ -92,7 +93,7 @@ describe('THIRTY seeps', () => {
   it('score the capture value of the sweeping card', () => {
     const s = scenario({
       mode: 'TWO',
-      rules: THIRTY,
+      rules: { ...THIRTY, ...CLASSIC },
       hands: [['9H', '2C'], ['3D']],
       loose: ['4C', '5D'],
     });
@@ -107,7 +108,7 @@ describe('THIRTY seeps', () => {
   it('score the capture value on the opening move too (not the HUNDRED 25)', () => {
     const s = scenario({
       mode: 'TWO',
-      rules: THIRTY,
+      rules: { ...THIRTY, ...CLASSIC },
       phase: 'OPENING',
       bid: 11,
       plays: 0,
@@ -133,7 +134,7 @@ describe('THIRTY seeps', () => {
   it('score the capture value on the last play as well', () => {
     const s = scenario({
       mode: 'TWO',
-      rules: THIRTY,
+      rules: { ...THIRTY, ...CLASSIC },
       half: 2,
       hands: [['KC'], []],
       loose: ['6C', '7D'],
@@ -242,7 +243,10 @@ describe.each(['FOUR', 'TWO'] as const)('THIRTY %s random play-outs', (mode) => 
           onMove: (_before, after) => {
             checkInvariants(after.state);
             for (const e of after.events) {
-              if (e.type === 'SEEP') expect(e.points).toBeGreaterThanOrEqual(1);
+              // A seep scores the sweeping card's value, or nothing when it takes a pile instead (TWO).
+              if (e.type === 'SEEP') {
+                expect(e.points).toBe(after.state.config.rules.seepTakesPile ? 0 : value(e.cardId));
+              }
             }
             if (after.state.phase === 'DEAL_SCORED' || after.state.phase === 'MATCH_OVER') {
               const r = after.state.history.at(-1);

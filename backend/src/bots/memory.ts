@@ -16,6 +16,14 @@ export function rememberEvents(memory: BotMemory, events: readonly GameEvent[]):
     if (e.type === 'DEAL_STARTED') captured = captured.map(() => []);
     else if (e.type === 'CAPTURED') add(e.side, e.cardIds);
     else if (e.type === 'LEFTOVER_COLLECTED') add(e.side, e.cardIds);
+    else if (e.type === 'PILE_TAKEN') {
+      // 2/3 players: a seep moves the swept player's whole pile to the sweeper.
+      const moved = new Set(e.cardIds);
+      captured = captured.map((pile, side) =>
+        side === e.fromSide ? pile.filter((c) => !moved.has(c)) : pile,
+      );
+      add(e.toSide, e.cardIds);
+    }
   }
   return { capturedBySide: captured };
 }

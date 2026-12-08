@@ -92,12 +92,15 @@ export const ruleConfigSchema = z.object({
   thirtyLeadTarget: z.number().int().min(1).max(1000),
   maxHouses: z.number().int().min(1).max(5).nullable().optional(),
   ownerMustSeep: z.boolean().optional(),
+  dealStyle: z.enum(['PACKETS', 'DRAW']).optional(),
+  seepTakesPile: z.boolean().optional(),
 }) satisfies z.ZodType<RuleConfig>;
 
 /**
  * Partial overrides (e.g. from a room-creation form or admin defaults) merged onto `defaultRuleConfig(mode)`.
- * The house limit and forced seep are fixed rules, so they are not overridable (unknown keys are stripped).
+ * The house limit, forced seep, draw pile and pile-taking seep are fixed table rules, so they are not overridable
+ * (unknown keys are stripped).
  */
 export const ruleOverridesSchema = ruleConfigSchema
-  .omit({ maxHouses: true, ownerMustSeep: true })
+  .omit({ maxHouses: true, ownerMustSeep: true, dealStyle: true, seepTakesPile: true })
   .partial();

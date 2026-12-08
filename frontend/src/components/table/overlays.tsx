@@ -74,7 +74,12 @@ export function SeepCelebration({ seep, room }: { seep: SeepFlash | null; room: 
               SEEP!
             </p>
             <p className="mt-2 text-lg text-gold-light">
-              {who} sweeps the floor · +{shown.points}
+              {who} sweeps the floor
+              {shown.taken
+                ? ` · takes ${room?.seats[shown.taken.fromSide]?.username ?? 'their'}'s ${shown.taken.count} cards`
+                : shown.points > 0
+                  ? ` · +${shown.points}`
+                  : ''}
             </p>
           </motion.div>
         </motion.div>

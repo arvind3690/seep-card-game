@@ -278,3 +278,32 @@ describe('hard bot', () => {
     expect(performance.now() - t0).toBeLessThan(1500);
   });
 });
+
+describe('bot memory with pile-taking seeps (2/3 players)', () => {
+  it('moves the swept player’s pile to the sweeper', () => {
+    let memory = emptyMemory(2);
+    memory = rememberEvents(memory, [
+      {
+        type: 'CAPTURED',
+        seat: 1,
+        side: 1,
+        cardId: 'KS',
+        looseCardIds: [],
+        houseIds: [],
+        cardIds: ['KS', 'KD'],
+      },
+      {
+        type: 'CAPTURED',
+        seat: 0,
+        side: 0,
+        cardId: '5S',
+        looseCardIds: [],
+        houseIds: [],
+        cardIds: ['5S', '5D'],
+      },
+      { type: 'PILE_TAKEN', seat: 0, fromSide: 1, toSide: 0, cardIds: ['KS', 'KD'] },
+    ]);
+    expect(memory.capturedBySide[1]).toEqual([]);
+    expect(memory.capturedBySide[0]).toEqual(['5S', '5D', 'KS', 'KD']);
+  });
+});

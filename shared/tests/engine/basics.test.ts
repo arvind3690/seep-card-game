@@ -183,15 +183,19 @@ describe('config', () => {
       seepFirstPlay: 25,
       seepLastPlay: 0,
       minimumRule: true,
-      minimumPoints: 9,
+      minimumPoints: 20,
       baaziTarget: 100,
       baazisToWin: 1,
-      targetScore: 200,
+      targetScore: 100,
       rebidSecondHalf: false,
       firstHalfLastSeepIsLastPlay: false,
     });
     expect(defaultRuleConfig('TWO').minimumRule).toBe(true);
-    expect(defaultRuleConfig('THREE').minimumRule).toBe(false);
+    expect(defaultRuleConfig('THREE').minimumRule).toBe(true);
+    expect(four).toMatchObject({ dealStyle: 'PACKETS', seepTakesPile: false, maxHouses: 2 });
+    for (const mode of ['TWO', 'THREE'] as const) {
+      expect(defaultRuleConfig(mode)).toMatchObject({ dealStyle: 'DRAW', seepTakesPile: true });
+    }
     expect(createMatchConfig('THREE', { targetScore: 150 }).rules.targetScore).toBe(150);
   });
 

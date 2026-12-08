@@ -88,14 +88,13 @@ describe('full matches over sockets', () => {
     players.forEach((p) => p.close());
   }, 300_000);
 
-  it('TWO: 2 humans play a full match with reserve hands', async () => {
+  it('TWO: 2 humans play a full match with the draw pile', async () => {
     const { players, matchId } = await playFullMatch('TWO', 2);
     await checkMatch(matchId, players);
-    // The second half was played: reserve hands were picked up.
-    const picked = players[0]?.events.some((b) =>
-      b.events.some((e) => e.type === 'RESERVE_PICKED'),
-    );
-    expect(picked).toBe(true);
+    // Hands of 4 refilled one card at a time from the draw pile; no reserve hands or second half.
+    const events = players[0]?.events.flatMap((b) => b.events) ?? [];
+    expect(events.some((e) => e.type === 'DEALT' && e.count === 1)).toBe(true);
+    expect(events.some((e) => e.type === 'RESERVE_PICKED' || e.type === 'HALF_ENDED')).toBe(false);
     players.forEach((p) => p.close());
   }, 300_000);
 

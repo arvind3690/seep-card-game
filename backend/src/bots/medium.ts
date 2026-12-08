@@ -42,6 +42,27 @@ export interface EvalContext {
 const pointsOf = (ids: readonly CardId[], variant: Variant): number =>
   ids.reduce((n, c) => n + cardPoints(c, variant), 0);
 
+/** Extra worth of a pile-taking seep beyond its card points (more cards, tempo). */
+const PILE_SEEP_BONUS = 6;
+
+/**
+ * §6 seepTakesPile (2/3 players, where side = seat): a seep is worth the pile of the player before us, and
+ * leaving a sweepable floor risks our own pile going to the next player (a double swing).
+ */
+export function pileSeepValues(
+  captured: readonly (readonly CardId[])[],
+  seat: number,
+  variant: Variant,
+): { now: number; next: number } {
+  const n = captured.length;
+  const before = (seat + n - 1) % n;
+  const mine = pointsOf(captured[seat] ?? [], variant);
+  return {
+    now: pointsOf(captured[before] ?? [], variant) + PILE_SEEP_BONUS,
+    next: 2 * mine + PILE_SEEP_BONUS,
+  };
+}
+
 const houseCards = (houses: readonly House[], id: string): CardId[] =>
   houses.find((h) => h.id === id)?.cardIds ?? [];
 
@@ -141,9 +162,16 @@ export function viewContext(input: BotInput): EvalContext {
     me,
     floor: { loose: view.floor.loose, houses: view.floor.houses },
     variant: rules.variant,
-    seepNow: opening ? rules.seepFirstPlay : lastPlay ? rules.seepLastPlay : rules.seepValue,
-    seepNext: rules.seepValue,
-    thirty: rules.variant === 'THIRTY',
+    ...(rules.seepTakesPile
+      ? (() => {
+          const pile = pileSeepValues(memory.capturedBySide, mySeat, rules.variant);
+          return { seepNow: pile.now, seepNext: pile.next, thirty: false };
+        })()
+      : {
+          seepNow: opening ? rules.seepFirstPlay : lastPlay ? rules.seepLastPlay : rules.seepValue,
+          seepNext: rules.seepValue,
+          thirty: rules.variant === 'THIRTY',
+        }),
     oppHolds: (v) => chanceHolds(byValue[v] ?? 0, oppHand, unseen.length),
   };
 }

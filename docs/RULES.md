@@ -16,8 +16,8 @@ Anything marked **[config]** must be a field in `RuleConfig` with the stated def
 | Mode | Players | Teams | Cards per player (total) |
 |---|---|---|---|
 | `FOUR` | 4 | 2 fixed teams; seats 0 & 2 vs 1 & 3 (partners opposite) | 12 |
-| `THREE` | 3 | none (everyone solo) | 16 |
-| `TWO` | 2 | none (solo) | 12 + 12 from a reserve hand |
+| `THREE` | 3 | none (everyone solo) | 4 at a time from a draw pile (§3.8) |
+| `TWO` | 2 | none (solo) | 4 at a time from a draw pile (§3.8) |
 
 - Seating and play order go **counterclockwise**. In code, "next player" = `(seat + 1) % n`, and the UI places seats counterclockwise.
 - "Side" means a team in `FOUR` and a single player in `TWO` and `THREE`. Scoring and captures belong to the **side**.
@@ -38,6 +38,18 @@ Anything marked **[config]** must be a field in `RuleConfig` with the stated def
    - `THREE`: everyone ends with 16 (bidder 15 left). **[house rule — see §11]**
    - `TWO`: each player ends with 12, and the remaining 24 cards form **two face-down reserve hands of 12** (see §10).
 8. After the opening move, normal play continues with `next(bidder)`. In `FOUR` this is the dealer's partner, which matches the traditional rule. Each player then plays in counterclockwise order until all hands are empty.
+
+### 3.8 Draw pile (`TWO` and `THREE`)
+
+**[config] `dealStyle` default `'DRAW'` for TWO and THREE, `'PACKETS'` for FOUR (fixed, not a room option).** Steps 1–6
+are unchanged. Instead of step 7:
+
+- After the opening move the bidder draws back up to 4, then every other player is dealt 4 (counterclockwise from
+  the bidder). The rest of the deck stays face down as the **draw pile**.
+- After **every** play (throw, capture, build, raise or cement), the player draws 1 card from the draw pile, so hands
+  stay at 4 until it runs out. Then the remaining cards are played out.
+- There are no reserve hands and no second half in TWO (§10's halves apply only to `'PACKETS'`).
+- The deal ends when the draw pile and every hand are empty.
 
 ## 4. Turn actions
 
@@ -107,6 +119,7 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
   - The last card of the deal (the final play of the whole deal): **0**. **[config] `seepLastPlay` default 0**
   - Otherwise: **50**. **[config] `seepValue` default 50**
   - Store seeps as events so the UI can celebrate and the score sheet can show a count.
+- **Seep takes the pile (`TWO` and `THREE`).** **[config] `seepTakesPile` default true for TWO and THREE, false for FOUR (fixed, not a room option).** A seep scores **no points** (first, normal or last play, in either variant). Instead the sweeper takes the **whole captured pile of the player who played just before them** (`PILE_TAKEN` event). In THREE the third player's pile is untouched. If that player has no pile yet, nothing extra happens.
 
 ## 7. THROW
 
@@ -130,14 +143,14 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
 - Deal score per side = card points + seep bonuses.
 
 **FOUR (teams), match = "baazi":**
-- If both teams score ≥ **9** card+seep points in the deal, add the difference to a running **lead** for the higher team. Track a single signed number.
-- **9-point rule:** a team scoring < 9 in a deal **loses the baazi immediately**. **[config] `minimumRule` default ON in FOUR, value 9**
+- If both teams score ≥ **20** card+seep points in the deal, add the difference to a running **lead** for the higher team. Track a single signed number.
+- **Minimum rule:** a team scoring < 20 in a deal **loses the baazi immediately**. **[config] `minimumRule` default ON in every mode, `minimumPoints` default 20** (owner's rule, was 9).
 - A team wins a baazi when its lead reaches **≥ 100**. **[config] `baaziTarget` default 100.** The lead then resets to 0.
 - A match = N baazis, agreed by the host. **[config] `baazisToWin` default 1.**
 
 **TWO:** the same difference-based lead as FOUR. `minimumRule` default ON.
 
-**THREE (house rule):** each player has a cumulative score. Add each player's deal points to their total. The first player to reach `targetScore` (**[config] default 200**) at the end of a deal wins, and ties continue another deal. `minimumRule` default **OFF** in THREE.
+**THREE (house rule):** each player has a cumulative score. Add each player's deal points to their total. The first player to reach `targetScore` (**[config] default 100**, owner's rule, was 200) at the end of a deal wins, and ties continue another deal. `minimumRule` default **ON** in THREE: a player under 20 in a deal adds nothing for that deal.
 
 ### 9.2 Dealer rotation (FOUR and TWO)
 - If the dealer's side is behind or level after the deal, the **same dealer deals again**.
@@ -154,6 +167,8 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
 
 ## 10. TWO-player specifics
 
+> These halves and reserve hands apply only to `dealStyle: 'PACKETS'` (configs stored before R-020). New TWO games use the draw pile (§3.8).
+
 - Deal: the non-dealer is the bidder. They get 4 cards and 4 go on the floor, then the opening move is made. After that each player is dealt up to 12 cards in packets, and the remaining 24 cards become two face-down **reserve hands** of 12.
 - **First half:** both players play out their 12 cards. Houses must all be captured by the end of the first half. The engine must forbid any move that would leave a house that can't be captured before the half ends. This is handled by the ownership invariant, because the owner still holds the card. **Assert at the half boundary.**
 - **Half boundary:** loose cards **stay** on the floor, and each player picks up one reserve hand (the bidder's side takes the first one).
@@ -162,7 +177,7 @@ There is also `{ type: 'BID'; value }`, used only during the bid phase.
 
 ## 11. THREE-player specifics (house rules — make all configurable)
 
-- 4 cards to the bidder, 4 to the floor, then the rest is dealt so everyone holds 16 (48 ÷ 3).
+- 4 cards to the bidder, 4 to the floor, then hands of 4 from the draw pile (§3.8). (With `dealStyle: 'PACKETS'`: the rest is dealt so everyone holds 16.)
 - Everyone plays solo. You can break or cement anyone's house, and there's no partner exception in CEMENT.
 - Scoring as in §9.1 THREE.
 
@@ -200,6 +215,9 @@ replay(config, players, seed, moves): MatchState
 14. Scoring sums to 100 (+ seeps) for random full deals (property test).
 15. A third house can't be built while 2 are down; adding to the existing houses still works.
 16. A house owner who can clear the floor with their house must seep; a non-owner may choose.
+17. TWO/THREE draw pile: hands of 4, one draw after every play, never more than 4 in hand, no half break.
+18. TWO/THREE seep: no points; the previous player's pile moves to the sweeper (only theirs in THREE). FOUR unchanged.
+19. Minimum 20 loses the baazi (FOUR/TWO) or scores nothing for the deal (THREE); THREE is won at 100.
 15. 9-point rule ends the baazi. A 100 lead wins the baazi. Dealer rotation per §9.2.
 16. TWO: reserve hands, loose cards carry over, no house survives the half.
 17. THREE: 16 cards each, solo ownership rules, target score.

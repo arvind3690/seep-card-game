@@ -323,6 +323,29 @@ owner's house is the only thing on the floor. A seep is impossible with 2 houses
 The existing §6 rule ("a card that could capture cannot be thrown", e.g. with 3 and 5 loose you cannot throw a 3,
 5 or 8) already covered the owner's other request, so it is unchanged.
 
+**R-020 — Draw pile for 2 and 3 players** · 2026-12-09
+Owner's table rule for TWO and THREE: hands of 4 that refill from a face-down draw pile. → `dealStyle: 'DRAW'`
+(RULES.md §3.8). The bid and opening move are unchanged. After the opening, the bidder refills and the others get 4
+each. Every play (not only throws: the owner chose "after every play") is followed by one draw (a `DEALT` event with
+`count: 1`, redacted for others). Hands therefore stay equal, everyone hits 4 when the pile empties, and the deal
+ends when hands and pile are empty. TWO has no reserve hands or half break in this style. FOUR keeps `'PACKETS'`. Not
+overridable; stored configs without the field are `'PACKETS'`, so old matches replay unchanged.
+
+**R-021 — A seep takes the previous player's pile (2 and 3 players)** · 2026-12-09
+Owner's rule: in TWO and THREE the sweeper takes every card the swept player has captured, and there are no seep
+points. "The swept player" is the one who played **just before** the sweeper (owner's choice), so in THREE the
+third player keeps their pile. → `seepTakesPile`: the SEEP event still fires (with `points: 0`) for the celebration,
+followed by `PILE_TAKEN { seat, fromSide, toSide, cardIds }`. Captured cards were face up, so the event is not
+redacted. Card points still total 100 per deal. The banner and chat name whose pile was taken. Bots value a seep
+at the taken pile's points and weigh the risk of losing their own pile. FOUR is unchanged.
+
+**R-022 — Minimum 20 and target 100 at every table size** · 2026-12-09
+Owner's rule: "max 100 points, minimum 20" for 2, 3 and 4 players. → `minimumRule` is ON for every mode with
+`minimumPoints: 20` (was 9, and off in THREE). `targetScore` (THREE) is 100 (was 200). FOUR/TWO keep the 100-point
+baazi lead. THREE keeps its existing minimum semantics (a deal under the minimum adds nothing). These remain
+admin/room-overridable defaults like before. Admin-saved defaults in `/admin/settings`, if any, still take
+precedence.
+
 **A-033 — CSRF and origin checks** · 2026-12-08
 On top of SameSite=Lax httpOnly cookies:
 

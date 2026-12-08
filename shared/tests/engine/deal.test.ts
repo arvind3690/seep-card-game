@@ -26,7 +26,15 @@ import {
   type Move,
   type TableMode,
 } from '../../src/engine';
-import { expectRejected, legal, play, playersFor, randomPlayout, scenario } from './helpers';
+import {
+  CLASSIC,
+  expectRejected,
+  legal,
+  play,
+  playersFor,
+  randomPlayout,
+  scenario,
+} from './helpers';
 
 function newDeal(mode: TableMode, seed: string, rules = {}): MatchState {
   return startDeal(createMatch(createMatchConfig(mode, rules), playersFor(mode), seed));
@@ -193,7 +201,7 @@ describe('general validation', () => {
 
 describe('§3.7 / §11 dealing the rest after the opening', () => {
   function afterOpening(mode: TableMode): MatchState {
-    let s = newDeal(mode, `open-${mode}`);
+    let s = newDeal(mode, `open-${mode}`, CLASSIC);
     const bidder = s.players[s.bidder] as string;
     s = applyMove(s, bidder, getLegalMoves(s, bidder)[0] as never).state;
     return applyMove(s, bidder, getLegalMoves(s, bidder)[0] as never).state;
@@ -279,6 +287,7 @@ describe('§13.12 seep values', () => {
       loose: ['2D', '3D'] as CardId[],
       reserves,
       dealer: 1,
+      rules: CLASSIC,
     };
     const move: Move = {
       type: 'CAPTURE',
@@ -291,7 +300,11 @@ describe('§13.12 seep values', () => {
       kind: 'NORMAL',
     });
     expect(normal.state.phase).toBe('HALF_BREAK');
-    const last = play(scenario({ ...opts, rules: { firstHalfLastSeepIsLastPlay: true } }), 0, move);
+    const last = play(
+      scenario({ ...opts, rules: { ...CLASSIC, firstHalfLastSeepIsLastPlay: true } }),
+      0,
+      move,
+    );
     expect(last.events.find((e) => e.type === 'SEEP')).toMatchObject({ points: 0, kind: 'LAST' });
   });
 
@@ -408,7 +421,14 @@ describe('§13.15 scoring, baazi and dealer rotation', () => {
   });
 
   it('THREE: cumulative totals, target score, ties continue, simple rotation', () => {
-    const base = scenario({ mode: 'THREE', hands: [[], [], []], dealer: 2, totals: [190, 0, 0] });
+    const classicThree = { minimumRule: false, minimumPoints: 9, targetScore: 200 };
+    const base = scenario({
+      mode: 'THREE',
+      hands: [[], [], []],
+      dealer: 2,
+      totals: [190, 0, 0],
+      rules: classicThree,
+    });
     const win = settleDeal(base, dealScore([20, 50, 30]));
     expect(win.totals).toEqual([210, 50, 30]);
     expect(win.winner).toBe(0);
@@ -418,7 +438,11 @@ describe('§13.15 scoring, baazi and dealer rotation', () => {
     const below = settleDeal({ ...base, totals: [0, 0, 0] }, dealScore([5, 60, 35]));
     expect(below.totals).toEqual([5, 60, 35]);
     const minimum = settleDeal(
-      { ...base, totals: [0, 0, 0], config: createMatchConfig('THREE', { minimumRule: true }) },
+      {
+        ...base,
+        totals: [0, 0, 0],
+        config: createMatchConfig('THREE', { ...classicThree, minimumRule: true }),
+      },
       dealScore([5, 60, 35]),
     );
     expect(minimum.totals).toEqual([0, 60, 35]);
@@ -450,7 +474,7 @@ describe('§13.15 scoring, baazi and dealer rotation', () => {
 
 describe('§13.16 TWO-player halves', () => {
   it('reserve hands are picked up, loose cards carry over, no house survives the half', () => {
-    let state = newDeal('TWO', 'halves');
+    let state = newDeal('TWO', 'halves', CLASSIC);
     let checkedHalf = false;
     for (let i = 0; i < 200 && state.phase !== 'DEAL_SCORED' && state.phase !== 'MATCH_OVER'; i++) {
       if (state.phase === 'HALF_BREAK') {

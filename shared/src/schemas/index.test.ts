@@ -47,6 +47,8 @@ describe('move and rule-config schemas', () => {
     const fixed = ruleOverridesSchema.parse({
       maxHouses: null,
       ownerMustSeep: false,
+      dealStyle: 'PACKETS',
+      seepTakesPile: false,
       targetScore: 150,
     });
     expect(fixed).toEqual({ targetScore: 150 });

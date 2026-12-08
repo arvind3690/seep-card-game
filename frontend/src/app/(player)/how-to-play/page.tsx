@@ -218,6 +218,10 @@ const RULES: { title: string; body: string }[] = [
     body: 'Capture point cards and sweep the floor. Each deal is worth 100 card points: every spade scores its value (A=1 … K=13), the other three aces score 1 each, and the 10♦ scores 6.',
   },
   {
+    title: '2 or 3 players: the draw pile',
+    body: 'Everyone holds only 4 cards. After the 4 floor cards and 4 cards each are dealt, the rest of the deck stays face down as a draw pile. Every time you play a card you draw one, so you are always back to 4 until the deck runs out; then the last cards are played out.',
+  },
+  {
     title: 'Bidding',
     body: 'The bidder looks at 4 cards and bids a house value from 9 to 13 they hold. The bidder’s opening move must use that value: capture with it, build a house of it, or — only if neither is possible — throw a card of that value.',
   },
@@ -231,11 +235,11 @@ const RULES: { title: string; body: string }[] = [
   },
   {
     title: 'Seep',
-    body: 'Clearing the whole floor in one capture is a Seep, worth 50 points (25 for the bidder’s opening move, 0 on the very last play). If you own the house and can sweep the floor with it, you must.',
+    body: 'Clearing the whole floor in one capture is a Seep. With 2 or 3 players there are no seep points: the sweeper takes every card the player just before them has captured. With 4 players a Seep is worth 50 points (25 on the bidder’s opening move, 0 on the very last play). If you own the house and can sweep the floor with it, you must.',
   },
   {
     title: 'Winning',
-    body: '4 players: two teams (partners opposite). 2 players: one-on-one with reserve hands for a second half. Get ahead by the baazi target (100 points) to win. 3 players: first to 200.',
+    body: 'Every deal is worth 100 card points, and you need at least 20 in a deal. 4 players: two teams (partners opposite); under 20 loses the baazi, and the first team 100 points ahead wins. 2 players: the same, one-on-one. 3 players: a deal under 20 scores nothing, and the first player to 100 wins.',
   },
   {
     title: '30-point variant (Punjab)',

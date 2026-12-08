@@ -36,13 +36,15 @@ test('4 browsers create and join a room and play until a deal ends', async ({ br
   expect(await dealScored(host)).toBe(true);
 });
 
-test('2 players with reserve hands play until a deal ends', async ({ browser }) => {
+test('2 players with the 4-card draw pile play until a deal ends', async ({ browser }) => {
   const host = await newPlayer(browser, 'Two Host');
   const code = await createRoom(host, 'TWO');
   const guest = await newPlayer(browser, 'Two Guest');
   await joinByCode(guest, code);
   await guest.getByTestId('ready').click();
   await host.getByTestId('start-game').click();
+  await playUntil([host, guest], async () => (await host.getByTestId('draw-pile').count()) > 0);
+  await expect(host.getByTestId('draw-pile')).toContainText('deck');
   await playUntil([host, guest], async () => dealScored(host));
   expect(await dealScored(host)).toBe(true);
 });
